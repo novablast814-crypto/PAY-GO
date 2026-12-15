@@ -1,0 +1,690 @@
+Buatkan website e-commerce PPOB bernama [NAMA_BRAND] untuk penjualan TOP UP
+GAME, TOP UP E-WALLET, PULSA & PAKET DATA, dan PEMBAYARAN TAGIHAN, dengan sistem
+PAY-GO (bayar per transaksi, tanpa deposit/saldo member) dan checkout tanpa
+akun. TIDAK ADA payment gateway: pembeli memilih katalog, mengisi data syarat
+sesuai layanan yang dibeli, lalu checkout langsung tersambung ke WhatsApp admin
+dengan pesan otomatis. Pembayaran dilakukan manual lewat chat dan diverifikasi
+admin di dashboard tersembunyi dengan CRUD penuh. Login hanya untuk admin
+(Google lewat Firebase Authentication), seluruh data disimpan di Supabase, dan
+deployment memakai Railway.
+
+═══════════════════════════════════════
+1. KONSEP & ATURAN UTAMA
+═══════════════════════════════════════
+- Kategori produk:
+  a) Top Up Game: Mobile Legends, Free Fire, PUBG Mobile, Genshin Impact,
+     Valorant, Roblox, Honor of Kings, dll. (diamond, UC, voucher, dst.)
+  b) Top Up E-Wallet: DANA, OVO, GoPay, ShopeePay, LinkAja, dll.
+  c) Pulsa & Paket Data: XL, Indosat, Smartfren, Telkomsel, Tri, Axis, by.U
+  d) Tagihan: Token Listrik PLN (prabayar), Tagihan PLN (pascabayar), PDAM,
+     BPJS Kesehatan, Internet/WiFi, TV Kabel, Multifinance.
+- PAY-GO: pembeli membayar per transaksi. Tidak ada langganan, member, atau
+  deposit.
+- SATU-SATUNYA metode pembayaran adalah PESAN VIA WHATSAPP ADMIN (pembayaran
+  manual lewat chat). Jangan buat integrasi payment gateway apa pun (Midtrans,
+  Xendit, dll.), halaman pembayaran otomatis, atau webhook pembayaran.
+- TIDAK ADA FITUR DISKON dalam bentuk apa pun: tanpa kode promo, voucher,
+  cashback, poin, kredit, harga coret, badge "Promo", badge persen, atau flash
+  sale. Harga yang tampil adalah harga final dalam Rupiah.
+- Harga jual = harga modal dari supplier + margin yang diatur admin (nominal
+  atau persen, ada margin default global dan bisa di-override per produk).
+  Margin hanya terlihat oleh admin, tidak pernah dikirim ke sisi publik.
+- Hanya Bahasa Indonesia dan Rupiah (tidak ada pilihan bahasa/mata uang/negara).
+- PENGUNJUNG/PEMBELI TIDAK PERLU LOGIN/REGISTER dan tidak ada login Google atau
+  akun apa pun untuk mereka. Data pembeli otomatis tercatat sebagai
+  "Pelanggan" di database agar bisa dikelola admin.
+- HANYA ADMIN yang punya login, dan login-nya HANYA lewat Google (Firebase
+  Auth). Tidak boleh ada tombol/link "Login", "Masuk", "Admin", atau
+  "Dashboard" di navbar, footer, sitemap, maupun robots.txt di sisi publik.
+- Halaman login admin memakai URL rahasia dari environment variable (contoh:
+  ADMIN_LOGIN_PATH=/x-7f3k9-panel), bukan /admin atau /login. Akses ke /admin,
+  /login, /dashboard dan semacamnya harus mengembalikan 404 yang sama dengan
+  halaman tidak ditemukan biasa.
+
+═══════════════════════════════════════
+1B. DUA ZONA AKSES: PUBLIK (TANPA LOGIN) & ADMIN (LOGIN GOOGLE)
+═══════════════════════════════════════
+ZONA PUBLIK (pembeli) – TANPA LOGIN SAMA SEKALI
+- Pembeli tidak pernah melihat, diminta, atau diarahkan ke login/daftar/akun.
+  Tidak ada OTP, verifikasi email, "Masuk dengan Google", atau pop-up login di
+  halaman mana pun di zona publik.
+- Alur pembeli hanya 4 langkah:
+  1) Buka beranda → pilih katalog/layanan
+  2) Pilih nominal/produk
+  3) Isi data syarat + kontak (Nama, Nomor WhatsApp)
+  4) Klik "Pesan via WhatsApp" → langsung terhubung ke WhatsApp admin
+- Halaman publik: beranda, kategori, halaman order per layanan, pencarian,
+  "Pesanan Dibuat", status order, Cek Pesanan, S&K, kebijakan privasi, FAQ.
+  Semuanya bisa dibuka tanpa sesi apa pun.
+- Firebase SDK TIDAK dimuat di halaman publik. Kode Firebase hanya ada di
+  halaman login admin (dipisah lewat dynamic import/code-splitting), sehingga
+  tidak ada bundle, request, atau cookie autentikasi di sisi pembeli.
+- Middleware autentikasi HANYA berjalan pada route admin (matcher terbatas ke
+  path rahasia admin dan API admin). Route publik tidak melakukan pengecekan
+  sesi dan tidak membuat cookie apa pun.
+- Pembeli melacak pesanan tanpa akun:
+  • Setiap order punya link status publik dengan token acak panjang yang tidak
+    bisa ditebak (contoh: /pesanan/<kode_order>?t=<order_token>), tampil di
+    halaman "Pesanan Dibuat" dan boleh disalin.
+  • Alternatif: halaman "Cek Pesanan" dengan kode order + nomor WhatsApp.
+  • Token disimpan di database (kolom order_token), bukan di browser.
+- Perlindungan spam TANPA menambah langkah untuk pembeli: rate limit per
+  IP/nomor WhatsApp (tersimpan di database), honeypot field tersembunyi, dan
+  opsional CAPTCHA tak terlihat (mis. Cloudflare Turnstile mode invisible).
+  Tidak boleh ada tantangan yang memaksa pembeli membuat akun.
+
+ZONA ADMIN – SATU-SATUNYA YANG MEMAKAI LOGIN
+- Hanya admin yang login, lewat Google (Firebase Auth) di URL rahasia
+  (ADMIN_LOGIN_PATH). Detail ada di bagian 3A dan 8.
+- Tidak ada tombol, tautan, atau petunjuk menuju login di zona publik (navbar,
+  footer, sitemap, robots.txt, pesan error, maupun komentar HTML).
+- Semua route/API admin tanpa sesi valid menampilkan 404 yang sama dengan
+  halaman tidak ditemukan biasa. Pembeli yang tidak sengaja membuka URL admin
+  hanya melihat 404 biasa.
+
+═══════════════════════════════════════
+2. TECH STACK
+═══════════════════════════════════════
+- Framework: Next.js (App Router) + TypeScript + Tailwind CSS (satu aplikasi
+  full-stack; backend berupa Route Handlers/Server Actions)
+- Autentikasi admin: Firebase Authentication (Google Sign-In) di sisi client +
+  Firebase Admin SDK di sisi server untuk verifikasi token dan session cookie
+- Database: PostgreSQL di Supabase, diakses lewat Prisma ORM dari server
+- File storage (logo, ikon, banner, QRIS, bukti pembayaran): Supabase Storage
+- Supplier PPOB: Digiflazz (price list, cek ID/inquiry, transaksi, webhook
+  callback). Bungkus dalam satu service layer/adapter (ProviderService) agar
+  gampang diganti ke supplier lain.
+- WhatsApp: link wa.me dengan pesan otomatis terisi (tanpa API berbayar)
+- Deployment: Railway (service Next.js + Railway Cron untuk job terjadwal)
+- Validasi: Zod (skema validasi dibentuk dinamis dari konfigurasi syarat
+  layanan, dipakai di client dan server)
+
+═══════════════════════════════════════
+3. ARSITEKTUR BACKEND (Firebase + Supabase + Railway)
+═══════════════════════════════════════
+PEMBAGIAN PERAN (jangan dicampur):
+- Firebase = HANYA untuk identitas admin (login Google).
+- Supabase = HANYA untuk data (Postgres) dan file (Storage). Jangan pakai
+  Supabase Auth.
+- Railway  = tempat aplikasi berjalan, menyimpan semua secret, dan menjalankan
+  cron.
+
+3A. LOGIN ADMIN DENGAN GOOGLE (Firebase Auth)
+1. Halaman login di ADMIN_LOGIN_PATH menampilkan satu tombol "Masuk dengan
+   Google" (Firebase Web SDK: GoogleAuthProvider + signInWithPopup/Redirect).
+2. Setelah Google berhasil, client mengirim Firebase ID token ke endpoint
+   POST /api/<rahasia>/session.
+3. Server memverifikasi token dengan Firebase Admin SDK (verifyIdToken) dan
+   WAJIB memeriksa:
+   - email_verified = true
+   - email ada di tabel Admin (aktif) yang di-seed dari env ADMIN_EMAILS
+     (daftar email dipisah koma). Email yang tidak terdaftar DITOLAK walaupun
+     login Google-nya valid.
+   - pada login pertama, simpan firebase_uid ke tabel Admin; login berikutnya
+     cocokkan uid + email.
+4. Jika lolos, server membuat session cookie Firebase (createSessionCookie,
+   masa berlaku maksimal 5 hari) dan menyimpannya sebagai cookie httpOnly +
+   secure + sameSite=strict. ID token tidak disimpan di browser.
+5. Setiap request ke halaman/API admin memverifikasi session cookie
+   (verifySessionCookie dengan checkRevoked=true) dan memeriksa ulang Admin
+   aktif di database.
+6. Jika akun Google tidak terdaftar atau token tidak valid, balas 404 generik
+   (bukan "akses ditolak"), supaya orang luar tidak tahu halaman ini ada.
+7. Logout: hapus cookie + revokeRefreshTokens(uid).
+8. Project Firebase pada dasarnya mengizinkan akun Google mana pun membuat
+   user, jadi OTORISASI ADA DI SERVER (allowlist Admin), bukan di Firebase.
+   Di Firebase Console: aktifkan hanya provider Google, matikan provider lain,
+   dan isi Authorized domains hanya dengan domain produksi + localhost.
+9. Menu "Kelola Admin" di Pengaturan (khusus role SUPERADMIN): tambah/nonaktifkan
+   email admin lain. Admin pertama berasal dari ADMIN_EMAILS.
+
+3B. DATABASE & STORAGE (Supabase)
+- Prisma terhubung ke Postgres Supabase lewat connection pooler. Gunakan dua
+  URL: DATABASE_URL (pooler, mode transaction, tambahkan ?pgbouncer=true)
+  untuk runtime, dan DIRECT_URL (session pooler/koneksi langsung) untuk
+  prisma migrate. Pilih koneksi yang mendukung IPv4 agar bisa dijangkau dari
+  Railway.
+- Semua query data dilakukan HANYA dari server. Browser tidak pernah
+  menghubungi Supabase untuk data.
+- Aktifkan Row Level Security (RLS) di SEMUA tabel dan JANGAN buat policy untuk
+  role anon/authenticated, sehingga data tidak bisa dibaca lewat Supabase REST
+  API walaupun anon key bocor. Sertakan migrasi SQL untuk ini.
+- SUPABASE_SERVICE_ROLE_KEY hanya dipakai di server. Anon key tidak dipakai
+  sama sekali dan tidak dikirim ke client.
+- Dua bucket Storage:
+  • "media": publik-baca (logo, ikon, banner, gambar QRIS, sampul artikel)
+  • "proofs": PRIVAT (bukti pembayaran). Akses hanya lewat signed URL berumur
+    pendek yang dibuat server untuk admin yang sedang login.
+- Upload hanya lewat endpoint admin di server, dengan validasi tipe
+  (png/jpg/webp/svg/pdf sesuai kebutuhan) dan ukuran maksimal, nama file
+  di-random.
+- Migrasi memakai Prisma Migrate; file migrasi masuk repository.
+
+3C. DEPLOYMENT (Railway)
+- Satu service Railway dari repository GitHub (build otomatis). Build:
+  `npm ci && npx prisma generate && npm run build`. Start: `npm run start`
+  (next start dengan host 0.0.0.0 dan port dari $PORT).
+- Pre-deploy command: `npx prisma migrate deploy`.
+- Healthcheck path: /api/health (cek koneksi database, tanpa membocorkan
+  detail).
+- Semua secret diatur lewat Railway Variables, tidak ada di repository.
+- Jalankan 1 replica agar proses terjadwal tidak berjalan ganda.
+- Job terjadwal memakai Railway Cron yang memanggil endpoint internal yang
+  dilindungi header Authorization: Bearer <CRON_SECRET> (404 jika salah):
+    • POST /api/internal/cron/sync-products   (sinkron harga/produk supplier)
+    • POST /api/internal/cron/expire-orders   (set EXPIRED untuk order lewat
+      batas waktu)
+    • POST /api/internal/cron/check-pending   (polling status transaksi
+      supplier yang masih DIPROSES)
+- Custom domain + HTTPS dari Railway. URL callback produksi (hanya supplier):
+    • https://<domain>/api/webhooks/digiflazz
+- Jika supplier mewajibkan whitelist IP server (cek untuk Digiflazz), aktifkan
+  Static Outbound IP di service Railway (butuh plan Pro), lalu daftarkan IP
+  tersebut di dashboard supplier. Bila tidak memakai Pro, siapkan alternatif
+  proxy static IP dan buat alamat proxy bisa diatur lewat env.
+- Sediakan environment terpisah: staging (supplier mode simulasi + project
+  Supabase/Firebase terpisah) dan production.
+
+3D. ATURAN PENYIMPANAN DATA (WAJIB, TIDAK BOLEH DILANGGAR)
+- SATU-SATUNYA sumber data (source of truth) adalah database Supabase
+  Postgres: layanan, produk, konfigurasi syarat, order, pelanggan, verifikasi,
+  banner, pengaturan, log pencarian, dan lainnya.
+- DILARANG menyimpan data aplikasi di:
+  • localStorage, sessionStorage, IndexedDB, atau cookie (selain cookie sesi
+    admin)
+  • file lokal di server (JSON, SQLite, folder /public/uploads, dll.), karena
+    filesystem Railway tidak permanen dan terhapus setiap redeploy
+  • memori server (variabel global, Map, cache in-memory) sebagai tempat data
+    atau counter yang harus tetap ada
+- Isian form checkout hanya hidup di state halaman selama pembeli mengisinya.
+  Setelah checkout, data tersimpan di database, bukan di browser.
+- Alur data: UI → API/Server Action → validasi Zod → Prisma → Supabase.
+  UI selalu mengambil data terbaru dari server. Setelah create/update/delete,
+  daftar di halaman otomatis diperbarui.
+- Rate limiting, inquiry cache, pencarian populer/terbaru, dan status job
+  disimpan di tabel database, bukan di memori atau browser.
+- Halaman "Cek Pesanan" dan halaman status order membaca langsung dari
+  database lewat kode order, tidak dari penyimpanan di browser.
+- Data transaksi, pelanggan, dan verifikasi memakai SOFT DELETE (kolom
+  deleted_at) supaya laporan tetap konsisten. Hapus permanen hanya bisa
+  dilakukan SUPERADMIN.
+- Kriteria uji: hapus semua data browser, buka dari perangkat lain, dan
+  lakukan redeploy di Railway. Semua data harus tetap utuh dan tampil sama.
+
+═══════════════════════════════════════
+4. REFERENSI UI (gaya marketplace top-up modern, tema gelap)
+═══════════════════════════════════════
+Referensi hanya untuk GAYA dan TATA LETAK. Jangan menyalin nama, logo,
+ilustrasi, banner, atau teks dari situs referensi. Gunakan identitas
+[NAMA_BRAND] sendiri dan aset placeholder/milik sendiri. Aturan di bagian 1
+tetap berlaku di atas gaya ini: TANPA tombol Masuk/Daftar, TANPA diskon,
+TANPA pilihan bahasa/mata uang, TANPA poin/kredit/rating bintang, dan semua
+checkout berakhir di WhatsApp admin.
+
+GAYA VISUAL
+- Tema gelap kelabu-kehijauan (bukan hitam pekat). Nilai warna di bawah hanya
+  pendekatan, buat sebagai design token yang bisa diubah:
+  • Latar halaman ~#161A1C   • Header/topbar ~#22282B
+  • Panel/kartu   ~#2A3235   • Kartu bersarang/input ~#1E2427
+  • Garis/border  ~#38434A   • Teks utama #FFFFFF, teks sekunder ~#9AA7AD
+  • Aksen utama CYAN/BIRU TERANG ~#00B2FF untuk tombol utama, harga total,
+    indikator aktif, dan border pilihan terpilih
+- Font sans geometris modern (Inter / Plus Jakarta Sans / Manrope). Judul
+  section HURUF KAPITAL tebal.
+- Sudut membulat 8–16px, border tipis, bayangan halus, transisi hover halus.
+- Tombol utama penuh-lebar membulat berwarna cyan dengan teks kapital tebal
+  gelap. Tombol sekunder outline (border tipis, latar transparan).
+- Kartu produk berlatar GRADASI PASTEL yang diambil otomatis dari warna dominan
+  ikon layanan (bisa diubah manual oleh admin). Ikon layanan berbentuk kotak
+  membulat yang sedikit menonjol keluar dari tepi kiri-atas kartu.
+- Responsif mobile-first, lazy-load gambar, skeleton loading.
+- Dashboard admin memakai token warna dan aksen cyan yang sama.
+
+NAVIGASI (desktop)
+a) Topbar tipis di atas header: tautan "Cek Pesanan", "Panduan/FAQ", "Hubungi
+   Kami (WhatsApp)", "Syarat & Ketentuan". Tanpa bahasa/mata uang/unduh aplikasi.
+b) Header utama: logo kiri; menu kategori dengan panah dropdown (mega-menu,
+   isi dari tabel Category): "Top-Up Game ▾", "Voucher ▾", "E-Wallet ▾",
+   "Tagihan ▾", "Top Up Pulsa" (tautan langsung). Kolom pencarian lebar di
+   kanan dengan ikon kaca pembesar; saat difokuskan muncul panel "Pencarian
+   Populer" dan "Pencarian Terbaru" (dari database). Di ujung kanan, di posisi
+   tombol login pada umumnya, tampilkan tombol outline "Cek Pesanan".
+c) Header menempel (sticky) saat scroll.
+
+NAVIGASI (mobile)
+- Header ringkas: ikon hamburger kiri, logo, ikon pencarian dan ikon "Cek
+  Pesanan" kanan. Hamburger membuka drawer dari kiri berisi logo + tombol
+  tutup (X) dan daftar kategori model accordion, plus tautan "Top Up Pulsa".
+
+BERANDA (publik)
+a) Hero carousel lebar: banner aktif di tengah dengan banner sebelum/sesudah
+   terlihat sebagian di kiri-kanan (efek "peek"), indikator garis segmen kecil
+   (aktif berwarna cyan), autoplay + swipe. Banner hanya informatif (layanan
+   baru, info maintenance, dll.), bukan promo/diskon. Dikelola lewat menu
+   Banner di dashboard.
+b) Section "LAYANAN UNGGULAN": subjudul singkat + tombol outline "Lihat lebih
+   banyak ›". Grid kartu 5 kolom (desktop), 2 kolom (tablet/mobile): kartu
+   bergradasi pastel berisi ikon layanan, nama layanan, nama kategori kecil,
+   dan di bawah badge kategori netral di kiri serta "Mulai Rp X" di kanan.
+   Tanpa label Promo atau persen.
+c) Panel-panel daftar populer, dua kolom (desktop) dan satu kolom (mobile),
+   masing-masing berlatar panel dengan judul KAPITAL dan tautan "Lihat lebih
+   banyak ›". Isi: 6 baris (3 kolom × 2 baris) berisi ikon kotak membulat,
+   nama layanan, dan info "🛒 jumlah terjual" dari order SUKSES di database
+   (tanpa rating bintang; sembunyikan angka jika masih terlalu kecil).
+   Panel: "TOP-UP GAME POPULER", "VOUCHER GAME POPULER", "E-WALLET POPULER",
+   "TAGIHAN & TOKEN PLN", "TOP-UP GAME BARU", "VOUCHER GAME BARU". Panel
+   kosong disembunyikan otomatis.
+d) Section "CARA ORDER" (4 langkah ikonik: pilih layanan → isi data → klik
+   Pesan via WhatsApp → bayar ke admin & tunggu proses) dan FAQ akordeon.
+e) Opsional section "INFO & PANDUAN": kartu artikel pendek (CRUD Artikel).
+f) Footer: kolom "Tentang" (Tentang Kami, Hubungi Kami), "Belanja" (Cek
+   Pesanan, Panduan), "Hukum" (Syarat Penggunaan, Syarat Penjualan, Kebijakan
+   Privasi, Kebijakan Pengembalian Dana), ikon sosial media (dari Pengaturan),
+   dan hak cipta. TANPA tautan login/admin.
+g) Tombol melayang kanan-bawah berwarna cyan "Chat Admin" (ikon WhatsApp/
+   headset) yang membuka wa.me ke nomor admin dari Pengaturan.
+
+HALAMAN KATEGORI (/kategori/[slug])
+- Breadcrumb, judul, dan layout dua kolom pada desktop:
+  • Sidebar kiri kartu "Kategori": daftar subkategori dengan ikon bulat
+    berwarna + jumlah layanan di kanan; yang aktif diberi highlight. Di mobile
+    berubah menjadi chip/tab horizontal.
+  • Konten kanan: baris pertama 3 kartu besar horizontal (gambar gradasi di
+    kiri, nama layanan + info terjual di kanan) untuk layanan unggulan,
+    diikuti grid kartu vertikal (gambar persegi membulat + nama di bawah)
+    5 kolom desktop / 2–3 kolom mobile. Pagination bulat atau tombol "Lihat
+    lebih banyak". Urutkan: Populer / Terbaru / A–Z.
+- Halaman hasil pencarian memakai grid yang sama.
+
+═══════════════════════════════════════
+5. HALAMAN ORDER PER LAYANAN + SYARAT DINAMIS
+═══════════════════════════════════════
+KONSEP "SYARAT ORDER" (field dinamis per layanan/produk):
+Setiap layanan punya daftar field syarat yang dikonfigurasi admin di dashboard
+(tersimpan di database sebagai JSON). Form checkout dibangun otomatis dari
+konfigurasi itu, jadi tiap katalog meminta data yang berbeda. Properti tiap
+field: key, label, tipe (teks, angka, nomor HP, email, dropdown, radio,
+textarea, checkbox), placeholder, teks bantuan, wajib/tidak, aturan validasi
+(regex, panjang min/maks, pilihan dropdown), urutan, dan opsi "tampilkan di
+pesan WhatsApp". Field bisa diatur di level Layanan (berlaku untuk semua
+produknya) dan ditambah/di-override di level Produk bila perlu.
+
+Contoh konfigurasi:
+- Mobile Legends: User ID (angka, 6–12 digit) + Zone ID (angka, 3–5 digit)
+- Free Fire / PUBG Mobile: Player ID (angka)
+- Genshin Impact: UID (angka, 9 digit) + Server (dropdown: Asia, Europe,
+  America, TW/HK/MO)
+- DANA / OVO / GoPay / ShopeePay / pulsa: Nomor HP (format 08xx atau 62xx)
+- Token PLN prabayar: Nomor meter / ID pelanggan (angka, 11–12 digit)
+- PDAM: Nomor pelanggan + Wilayah PDAM (dropdown)
+- BPJS: Nomor VA + Jumlah bulan (dropdown)
+- Roblox / game berbasis akun: Username + Catatan (textarea, opsional)
+Selain field per layanan, SEMUA layanan memiliki bagian kontak dan persetujuan
+yang sama: Nama, Nomor WhatsApp (wajib), Email (opsional), checkbox wajib
+"Saya memastikan data di atas sudah benar", dan checkbox wajib "Saya setuju
+dengan Syarat & Ketentuan" (tautan ke halaman S&K).
+
+LAYOUT HALAMAN ORDER (/order/[slug-layanan]) – wizard bernomor
+Desktop: dua kolom.
+- KIRI (±2/3): satu panel besar berisi langkah bernomor. Tiap langkah ditandai
+  lingkaran kecil bernomor + judul langkah (contoh: "1  Nomor Penerima"),
+  dipisah garis tipis.
+- KANAN (±1/3, sticky saat scroll): kartu "Jumlah Total":
+  • "Jumlah total" di kiri dan harga besar berwarna cyan di kanan (harga final,
+    tanpa coret)
+  • Rincian: Penerima (tujuan), Menerima (nama produk/nominal), Validitas/masa
+    aktif (jika ada), Biaya admin (hanya jika dikonfigurasi, bukan diskon),
+    Estimasi Terima
+  • Tombol penuh lebar cyan "PESAN VIA WHATSAPP" (nonaktif sampai semua field
+    wajib valid dan persetujuan dicentang)
+  • Ringkasan tampil real-time mengikuti pilihan pembeli
+Mobile: satu kolom; kartu Jumlah Total menjadi BAR MENEMPEL di bawah layar
+(total + tombol "Pesan via WhatsApp") dan bisa dibuka untuk melihat rincian.
+Di atas panel: banner kepala halaman berisi ilustrasi/ikon layanan dan judul
+singkat yang menjelaskan layanan, lalu breadcrumb.
+
+A. PULSA & PAKET DATA
+1. Nomor Penerima: input dengan prefiks tetap "+62" (Indonesia saja, tanpa
+   dropdown negara). Normalisasi otomatis (08xx / 62xx / 8xx → 62xx). Operator
+   terdeteksi otomatis dari prefiks nomor (aturan prefiks disimpan di database,
+   bisa diubah admin), tetapi pembeli tetap bisa memilih manual.
+2. Pilih Operator: grid kartu berlogo + nama (3 kolom desktop, 1–2 kolom
+   mobile). Kartu terpilih diberi border cyan dan latar teal gelap. Operator
+   diambil dari layanan di kategori Pulsa & Data.
+3. Pilih Denominasi: tab produk ("Isi Ulang Pulsa" | "Paket Data", dari kolom
+   group produk). Grid kartu: judul nominal/nama paket, harga tebal, deskripsi
+   singkat (masa aktif/isi kuota) berukuran kecil. Tampilkan 12 kartu dulu,
+   sisanya lewat "Lihat lebih banyak". Produk gangguan tampil abu-abu dan tidak
+   bisa dipilih. Pilihan terpilih berborder cyan.
+4. Kontak & persetujuan → kartu Jumlah Total → "PESAN VIA WHATSAPP".
+Di bawah panel: section "Deskripsi" berisi "Cara isi ulang [Operator]?" dalam
+3 langkah singkat dan catatan "Data Anda aman".
+
+B. TOP UP GAME / E-WALLET / TOKEN PLN (prabayar)
+1. Masukkan Data Akun: field syarat dinamis sesuai layanan. Jika didukung
+   supplier, tombol "Cek ID" menampilkan nickname/nama pelanggan.
+2. Pilih Nominal: grid kartu produk (nama nominal, harga final, deskripsi
+   kecil), dengan tab/kelompok bila produk dikelompokkan (mis. "Diamond",
+   "Pass"). Produk gangguan abu-abu dan tidak bisa dipilih. Jika produk punya
+   syarat tambahan, field-nya muncul setelah produk dipilih.
+3. Kontak: Nama, Nomor WhatsApp (wajib), Email (opsional).
+4. Persetujuan: dua checkbox wajib.
+Kartu "Jumlah Total" memuat Penerima (data akun), Menerima (produk), dan tombol
+"PESAN VIA WHATSAPP". Di bawah halaman: deskripsi layanan, cara menemukan ID
+(dengan gambar bantu), dan FAQ layanan.
+
+C. TAGIHAN PASCABAYAR (PLN pascabayar, PDAM, BPJS, internet, TV kabel,
+   multifinance)
+1. Masukkan nomor pelanggan/ID tagihan → tombol "Cek Tagihan" (inquiry
+   supplier).
+2. Hasil tagihan tampil sebagai kartu: nama pelanggan, periode, jumlah
+   tagihan, biaya admin, total bayar.
+3. Kontak + persetujuan → kartu Jumlah Total → "PESAN VIA WHATSAPP".
+Data inquiry disimpan di database dengan masa berlaku singkat dan dipakai
+ulang saat order dibuat (jangan percaya nominal dari browser).
+
+Validasi dilakukan di client (umpan balik langsung per field) DAN di server
+(skema Zod yang sama, dibentuk dari konfigurasi syarat). Server tidak
+mempercayai validasi client.
+
+═══════════════════════════════════════
+6. ALUR CHECKOUT → WHATSAPP ADMIN
+═══════════════════════════════════════
+1. Pembeli menyelesaikan form dan klik "Pesan via WhatsApp".
+2. Server: (a) memvalidasi semua field syarat dan persetujuan, (b) menormalisasi
+   nomor WhatsApp ke 62xxxx, (c) upsert data Pelanggan berdasarkan nomor itu,
+   (d) menolak jika pelanggan berstatus DIBLOKIR (pesan netral agar menghubungi
+   admin via WhatsApp), (e) menghitung ulang harga di server, (f) membuat Order
+   berstatus MENUNGGU_KONFIRMASI dengan kode unik (contoh: TRX-240915-X7K2) dan
+   order_token acak, menyimpan seluruh isian syarat ke kolom target_data
+   (JSON), (g) membuat antrean Verifikasi Pembayaran berstatus MENUNGGU,
+   (h) menyusun pesan WhatsApp dari template di Pengaturan lalu menyimpannya di
+   order (wa_message), dan (i) mengembalikan URL wa.me.
+3. Browser langsung diarahkan ke wa.me/<NOMOR_ADMIN>?text=<pesan terenkode>.
+   Jika pembuka WhatsApp terblokir browser, tampilkan halaman "Pesanan Dibuat"
+   berisi kode order, ringkasan, link status bertoken (bisa disalin), dan
+   tombol besar "Buka WhatsApp Admin". Halaman ini tersedia kapan saja lewat
+   link status.
+4. Isi pesan otomatis (template bisa diedit admin; daftar data pesanan dibentuk
+   otomatis dari field syarat layanan tersebut):
+   "Halo Admin [NAMA_BRAND], saya ingin order:
+    Layanan: Mobile Legends
+    Produk: 86 Diamonds
+    Data Pesanan:
+    - User ID: 12345678
+    - Zone ID: 1234
+    Total: Rp 20.000
+    Kode Order: TRX-240915-X7K2
+    Nama: [nama pembeli]
+    No. WhatsApp: [nomor pembeli]
+    Mohon info cara pembayarannya."
+   Untuk layanan lain, baris "Data Pesanan" otomatis berbeda (misalnya Nomor
+   HP untuk DANA, Nomor Meter untuk Token PLN).
+5. Admin membalas instruksi pembayaran (rekening/QRIS dari Pengaturan); pembeli
+   membayar dan mengirim bukti lewat chat.
+6. Admin buka dashboard → Verifikasi Pembayaran → mencatat/mengunggah bukti →
+   "Setujui". Order menjadi DIBAYAR, lalu "Proses ke Supplier" (atau otomatis
+   diproses setelah disetujui, bisa diatur di Pengaturan).
+7. Callback/polling supplier mengubah status menjadi SUKSES atau GAGAL. Jika
+   GAGAL setelah dibayar → status PERLU_REFUND dan muncul di dashboard admin
+   untuk ditindaklanjuti (refund manual atau coba ulang).
+8. Setelah SUKSES, admin klik "Kirim Struk via WhatsApp" (wa.me ke nomor
+   pembeli berisi detail transaksi dan SN/kode voucher/token).
+9. Order yang tidak dibayar melewati batas waktu (default 1 jam, bisa diatur)
+   otomatis EXPIRED (cron expire-orders).
+
+STATUS ORDER: menunggu_konfirmasi, dibayar, diproses, sukses, gagal,
+perlu_refund, refund_selesai, expired, dibatalkan.
+
+Halaman status order dan "Cek Pesanan" (publik) menampilkan status, data
+pesanan, dan struk (bisa dicetak/disimpan PDF), plus tombol "Hubungi Admin via
+WhatsApp" yang membawa kode order. Akses lewat link bertoken atau kode order +
+nomor WhatsApp yang cocok.
+
+Nomor WhatsApp admin disimpan di Pengaturan (format 62812xxxxxxx), bisa diubah
+dari dashboard, tidak di-hardcode.
+
+═══════════════════════════════════════
+7. DASHBOARD ADMIN (URL rahasia, login Google)
+═══════════════════════════════════════
+Layout: sidebar kiri gelap + topbar (nama/foto akun Google + tombol Keluar),
+gaya UI sama dengan bagian 4 (aksen cyan). Semua data diambil dari Supabase
+(lihat 3D).
+
+Menu:
+1. Ringkasan: kartu statistik (omzet, keuntungan/margin, jumlah transaksi hari
+   ini, order menunggu konfirmasi, verifikasi menunggu, order perlu refund,
+   SALDO SUPPLIER dengan peringatan jika di bawah batas), grafik penjualan
+   7/30 hari, layanan terlaris, tabel transaksi terbaru.
+2. Kategori – CRUD (mendukung subkategori): nama, slug, parent, ikon, warna
+   ikon, tampil di mega-menu, urutan, status.
+3. Layanan/Brand – CRUD LENGKAP (contoh: Mobile Legends, DANA, XL, PLN):
+   nama, slug, kategori, ikon kotak 1:1, banner kepala halaman order, warna
+   dominan otomatis (bisa diubah manual) untuk gradasi kartu, logo/banner
+   (upload ke Supabase Storage), deskripsi, petunjuk mencari ID, tipe
+   (prabayar/pascabayar), flag "Layanan Unggulan" + urutan tampil di hero dan
+   panel populer, status. Khusus operator pulsa: daftar prefiks nomor dalam
+   bentuk tag yang bisa ditambah/dihapus (mis. 0817, 0818, 0819, 0877, 0878).
+   Dilengkapi PENGATUR SYARAT ORDER (form builder):
+   - tambah/ubah/hapus/urutkan field syarat (label, key, tipe, placeholder,
+     teks bantuan, wajib/tidak, regex, panjang min/maks, opsi dropdown,
+     tampil di pesan WhatsApp atau tidak)
+   - pratinjau langsung tampilan form checkout
+   - tombol "Duplikat konfigurasi dari layanan lain"
+4. Produk/Nominal (SKU) – CRUD LENGKAP: layanan induk, nama produk, group
+   (mis. "Isi Ulang Pulsa", "Paket Data", "Diamond"), deskripsi singkat,
+   validitas/masa aktif (mis. "7 Hari"), kode SKU supplier, harga modal, tipe &
+   nilai margin, harga jual (otomatis terhitung), status (aktif/nonaktif),
+   urutan, syarat tambahan khusus produk (opsional). Dilengkapi:
+   - Tombol "Sinkron Produk & Harga dari Supplier" (manual + otomatis via cron)
+   - Jika harga modal berubah, harga jual dihitung ulang otomatis
+   - Produk yang gangguan/dinonaktifkan supplier otomatis ditandai tidak tersedia
+   - Edit massal margin per layanan/kategori
+5. Rekening & Instruksi Pembayaran – CRUD: daftar tujuan pembayaran yang dipakai
+   admin untuk membalas chat (nama bank/e-wallet, nomor, atas nama, gambar QRIS,
+   urutan, status). Tersedia tombol "Salin" dan "Kirim Instruksi Bayar via
+   WhatsApp" dari halaman detail order.
+6. Order/Transaksi:
+   - Tabel: kode order, tanggal, layanan, produk, data pesanan (ringkas),
+     pelanggan, total, status pembayaran, status transaksi, SN
+   - Filter tanggal/status/kategori, search (kode order, nomor WA, ID tujuan),
+     export CSV
+   - Detail order menampilkan seluruh isian syarat yang diisi pembeli (bisa
+     disalin) + aksi: "Tandai Lunas", "Proses ke Supplier", "Cek Status ke
+     Supplier", "Coba Ulang", "Tandai Gagal", "Tandai Refund Selesai",
+     "Batalkan", "Kirim Instruksi Bayar via WhatsApp", "Kirim Struk via
+     WhatsApp", "Hubungi Pembeli via WhatsApp", "Buka Pesan Asli (wa_message)"
+   - Setiap perubahan status tercatat di log aktivitas order
+7. Verifikasi – CRUD (semua tersimpan di Supabase):
+   A) Verifikasi Pembayaran:
+      - Antrean order MENUNGGU_KONFIRMASI dengan kolom: kode order, pelanggan,
+        total, waktu, status verifikasi.
+      - Admin mencatat/mengunggah BUKTI PEMBAYARAN (bucket privat "proofs"),
+        nominal diterima, metode/bank, dan catatan.
+      - Status verifikasi: MENUNGGU / TERVERIFIKASI / DITOLAK.
+      - Aksi: "Setujui" (order jadi DIBAYAR, lanjut proses ke supplier), "Tolak"
+        (wajib isi alasan), "Edit" catatan/bukti, "Hapus" (soft delete).
+      - Tercatat admin yang memverifikasi dan waktunya (verified_by,
+        verified_at) serta masuk log aktivitas.
+      - Filter status/tanggal/admin; search kode order atau nomor WA.
+   B) Verifikasi Pelanggan: admin menandai nomor WhatsApp pelanggan sebagai
+      TERVERIFIKASI (setelah dikonfirmasi lewat chat) atau BELUM, serta
+      memblokir/membuka blokir pelanggan.
+8. Pelanggan (user/pembeli) – CRUD LENGKAP:
+   - Pembeli tidak login; data dibuat/diperbarui otomatis saat checkout
+     (upsert berdasarkan nomor WhatsApp 62xxxx).
+   - Tabel: nama, nomor WhatsApp, email, jumlah order, total belanja, status
+     (AKTIF/DIBLOKIR), status verifikasi, tanggal daftar; dengan search,
+     filter, sorting, pagination, export CSV.
+   - Create (tambah manual), Read (detail + riwayat semua order), Update (nama,
+     email, catatan internal, status, status verifikasi), Delete (dialog
+     konfirmasi, soft delete; riwayat order tidak ikut terhapus).
+9. Banner Beranda – CRUD: gambar (rasio lebar), judul, tautan ke layanan,
+   urutan, status.
+10. Artikel/Info (opsional) – CRUD: judul, slug, ringkasan, isi, gambar sampul,
+    status.
+11. Laporan: omzet & keuntungan per hari/bulan, per layanan; export CSV.
+12. Pengaturan: nama brand, logo, nomor WhatsApp admin, tautan sosial media,
+    teks topbar/footer, template pesan WhatsApp pembeli ke admin, template
+    instruksi bayar, dan template struk (variabel: {brand}, {layanan},
+    {produk}, {data_pesanan}, {total}, {kode_order}, {nama}, {whatsapp}, {sn}),
+    batas waktu expired order, margin default global, batas saldo minimum
+    supplier, kredensial supplier (username & API key), opsi proses otomatis ke
+    supplier setelah disetujui, Kelola Admin (tambah/nonaktifkan email admin
+    Google, khusus SUPERADMIN). Kunci rahasia yang diisi lewat dashboard
+    disimpan terenkripsi di server dan hanya tampil tersamar; prioritaskan
+    pengaturan lewat env Railway.
+
+(Tidak ada menu Promo, Voucher Diskon, atau Payment Gateway.)
+
+═══════════════════════════════════════
+8. LOGIN ADMIN & KEAMANAN
+═══════════════════════════════════════
+- Tidak ada halaman register, tidak ada login email/password, dan tidak ada
+  login untuk pengunjung. Satu-satunya jalur masuk adalah Google Sign-In di URL
+  rahasia, dengan allowlist email admin di server (lihat 3A).
+- Session cookie httpOnly + secure + sameSite=strict, masa berlaku terbatas,
+  dicek ulang ke Firebase (checkRevoked) dan ke tabel Admin di setiap request.
+- Middleware melindungi semua route dan API admin; tanpa sesi valid tampilkan
+  404, bukan redirect ke halaman login.
+- Rate limiting pada endpoint session dan lockout sementara setelah banyak
+  percobaan gagal per IP (counter disimpan di database).
+- Header noindex pada semua halaman admin; jangan masukkan ke sitemap/robots.
+- Semua input divalidasi (Zod), query lewat Prisma, proteksi CSRF: cek header
+  Origin/Host pada semua request yang mengubah data, ditambah sameSite=strict.
+- Isian syarat dari pembeli diperlakukan sebagai input tidak tepercaya: wajib
+  lolos skema dinamis di server, di-sanitasi, dibatasi panjangnya, dan di-escape
+  saat ditampilkan (di dashboard maupun saat dimasukkan ke URL wa.me, gunakan
+  encodeURIComponent).
+- Harga selalu dihitung ulang di server; harga dan margin dari browser tidak
+  dipercaya.
+- Secret hanya di server (Railway Variables): FIREBASE_PRIVATE_KEY,
+  SUPABASE_SERVICE_ROLE_KEY, kredensial supplier, CRON_SECRET. Hanya
+  NEXT_PUBLIC_FIREBASE_* (config web Firebase, memang publik) yang boleh
+  sampai ke browser, dan hanya dimuat di halaman login admin.
+- RLS aktif di semua tabel Supabase tanpa policy publik (lihat 3B).
+- Data pelanggan (nama, nomor WA, email) tidak pernah dikirim ke sisi publik dan
+  tidak bisa di-enumerate lewat "Cek Pesanan" (wajib kode order + nomor WA yang
+  cocok atau token, dengan rate limit).
+- IDEMPOTENCY: satu order hanya boleh dikirim ke supplier satu kali (gunakan ref
+  ID unik per order + penguncian status di database), agar klik ganda admin
+  atau callback ganda tidak menyebabkan double top up.
+- Callback supplier diverifikasi signature/secret-nya sebelum mengubah status.
+- Validasi format tujuan (nomor HP, ID PLN, ID game), normalisasi nomor
+  WhatsApp ke 62xxxx, dan rate limit pembuatan order dan "Cek ID/Tagihan" per
+  IP/nomor WhatsApp untuk mencegah spam order. Batasi jumlah order
+  MENUNGGU_KONFIRMASI aktif per nomor WhatsApp (misalnya maksimal 3).
+- Validasi unggahan bukti bayar: tipe (jpg/png/webp/pdf) dan ukuran maksimal,
+  nama file di-random.
+- Setiap create/update/delete/verifikasi/blokir dicatat di AdminActivityLog
+  (email admin, aksi, data sebelum dan sesudah, waktu).
+
+═══════════════════════════════════════
+9. SKEMA DATABASE (Prisma + Postgres Supabase)
+═══════════════════════════════════════
+- Admin (email, firebase_uid, nama, foto, role: SUPERADMIN|ADMIN, aktif,
+  last_login_at)
+- Category (nama, slug, parent_id, icon_path, icon_color, show_in_menu,
+  sort_order, status)
+- Service (layanan/brand: nama, slug, category_id, tipe prabayar/pascabayar,
+  icon_path 1:1, header_banner_path, accent_color, featured_order,
+  field_config JSON = daftar syarat order, number_prefixes JSON khusus operator
+  pulsa, status, dll.)
+- Product (SKU: service_id, nama, group, description, validity, kode_supplier,
+  harga_modal, margin_type, margin_value, harga_jual, status, sort_order,
+  extra_field_config JSON opsional)
+- PaymentAccount (nama bank/e-wallet, nomor, atas_nama, qris_image_path,
+  urutan, status)
+- Customer (id, nama, whatsapp UNIK, email, catatan, status: ACTIVE|BLOCKED,
+  verification_status: UNVERIFIED|VERIFIED, verified_by_admin_id, verified_at,
+  deleted_at, created_at, updated_at)
+- Order (kode_order UNIK, order_token UNIK, customer_id, service_id,
+  product_id, target_data JSON = isian syarat pembeli, wa_message, total,
+  status_bayar, status_transaksi, sn, supplier_ref UNIK, expires_at, paid_at,
+  deleted_at)
+- PaymentVerification (id, order_id, status: PENDING|APPROVED|REJECTED,
+  proof_path, amount_received, payment_note, reject_reason,
+  verified_by_admin_id, verified_at, deleted_at, created_at, updated_at)
+- OrderLog, AdminActivityLog
+- InquiryCache (untuk tagihan pascabayar)
+- RateLimit (key, count, window_start), pengganti penyimpanan di memori
+- SearchLog (term, count, last_at) untuk "Pencarian Populer/Terbaru"
+- Banner (image_path, title, link, sort_order, status)
+- Article (title, slug, excerpt, body, cover_path, status) – opsional
+- Setting
+(Tidak ada tabel promo/voucher diskon/payment gateway. Jumlah terjual dihitung
+dari Order berstatus SUKSES, tanpa angka palsu.)
+Index: Order.kode_order (unik), Order.order_token (unik), Order.status,
+Order.created_at, Order.customer_id, Order.supplier_ref (unik),
+Customer.whatsapp (unik), PaymentVerification.order_id dan status,
+Service.slug (unik), Category.slug (unik).
+RLS aktif di semua tabel tanpa policy publik.
+
+═══════════════════════════════════════
+10. OUTPUT YANG DIMINTA
+═══════════════════════════════════════
+1. Struktur folder proyek
+2. Skema Prisma lengkap + migrasi SQL untuk mengaktifkan RLS di semua tabel
+3. Kode semua halaman publik (beranda, kategori, pencarian, order per layanan
+   dengan form dinamis, Pesanan Dibuat, status/Cek Pesanan), dashboard admin
+   (termasuk form builder syarat, CRUD Verifikasi dan Pelanggan), API route,
+   middleware (hanya untuk zona admin), modul Firebase Admin (verifikasi token &
+   session cookie), modul Supabase Storage (bucket media & proofs + signed
+   URL), pembuat pesan WhatsApp dari template, ProviderService (adapter
+   Digiflazz), endpoint cron internal, dan endpoint /api/health
+4. File .env.example:
+   DATABASE_URL, DIRECT_URL,
+   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_MEDIA_BUCKET,
+   SUPABASE_PROOFS_BUCKET,
+   NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+   NEXT_PUBLIC_FIREBASE_PROJECT_ID, NEXT_PUBLIC_FIREBASE_APP_ID,
+   FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY
+   (tangani karakter \n),
+   ADMIN_LOGIN_PATH, ADMIN_EMAILS, SESSION_COOKIE_NAME, CRON_SECRET,
+   DIGIFLAZZ_USERNAME, DIGIFLAZZ_API_KEY, DIGIFLAZZ_WEBHOOK_SECRET,
+   NEXT_PUBLIC_APP_URL, (opsional) TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY, dll.
+5. Seed data contoh: kategori + subkategori, 6 layanan game, 4 e-wallet,
+   7 operator pulsa/data (lengkap dengan prefiks nomor), 3 tagihan, semuanya
+   dengan konfigurasi syarat masing-masing dan 3–6 produk per layanan (ikon
+   placeholder), akun admin dari ADMIN_EMAILS, 2 rekening pembayaran contoh,
+   3 banner, 10 pelanggan, dan beberapa order dengan status verifikasi yang
+   berbeda
+6. Mode simulasi/sandbox supplier agar bisa diuji tanpa saldo asli
+7. Panduan setup langkah demi langkah:
+   a) Firebase: buat project, aktifkan Google provider, daftarkan Web App,
+      isi Authorized domains, buat Service Account (Admin SDK) dan cara
+      mengisi variabelnya di Railway
+   b) Supabase: buat project, ambil connection string pooler, jalankan
+      migrasi, aktifkan RLS, buat bucket "media" (publik) dan "proofs" (privat)
+   c) Railway: hubungkan GitHub, isi Variables, pre-deploy migrate, healthcheck,
+      custom domain, jadwalkan 3 cron job, (opsional) Static Outbound IP
+   d) Setup callback Digiflazz ke domain Railway
+   e) Checklist go-live (simulasi → production)
+8. Checklist uji:
+   - Zona akses: di jendela penyamaran, alur katalog → produk → isi data →
+     "Pesan via WhatsApp" selesai tanpa pernah melihat layar login; tidak ada
+     request ke Firebase/Google Auth dan tidak ada cookie sesi di sisi pembeli;
+     /admin, /login, /dashboard menghasilkan 404 biasa; admin masuk lewat URL
+     rahasia dengan akun Google di allowlist, akun Google lain ditolak (404)
+   - Tiap layanan menampilkan field syarat yang berbeda sesuai konfigurasi, dan
+     mengubah konfigurasi di dashboard langsung mengubah form checkout
+   - Pulsa: nomor yang diketik mendeteksi operator otomatis dan bisa diganti
+     manual; tab Pulsa/Paket Data bekerja
+   - Checkout valid → order tersimpan → WhatsApp admin terbuka dengan pesan
+     berisi semua isian; checkout tidak valid → ditolak di client dan server
+   - Pelanggan DIBLOKIR tidak bisa order
+   - Tidak ada elemen diskon/Promo/persen, tombol Masuk, pilihan bahasa/mata
+     uang, atau rating di halaman publik mana pun
+   - Tampilan responsif (desktop, tablet, mobile) sesuai bagian 4, termasuk
+     bar Jumlah Total menempel di mobile
+   - Tanpa penyimpanan lokal: data tetap ada setelah hapus data browser,
+     setelah redeploy Railway, dan saat dibuka dari perangkat lain
+
+Kerjakan bertahap: (1) setup proyek + Prisma/Supabase, (2) login Google admin
+(Firebase) + middleware 404, (3) CRUD Kategori, Layanan (+ form builder syarat)
+dan Produk, (4) halaman publik: beranda, kategori, pencarian dan UI bagian 4,
+(5) halaman order per layanan dengan form dinamis, (6) checkout → WhatsApp
+admin + Pesanan Dibuat/status/Cek Pesanan, (7) Verifikasi, Pelanggan, dan Order
+di dashboard, (8) integrasi supplier, (9) cron dan deployment Railway,
+(10) pengamanan dan pengujian alur gagal/refund.

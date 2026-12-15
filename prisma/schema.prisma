@@ -1,0 +1,307 @@
+// Skema Prisma lengkap untuk deployment PostgreSQL di Supabase + Railway
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum AdminRole {
+  SUPERADMIN
+  ADMIN
+}
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ProductStatus {
+  ACTIVE
+  DISRUPTED
+  INACTIVE
+}
+
+enum ServiceType {
+  PRABAYAR
+  PASCABAYAR
+}
+
+enum MarginType {
+  NOMINAL
+  PERCENT
+}
+
+enum CustomerStatus {
+  ACTIVE
+  BLOCKED
+}
+
+enum CustomerVerificationStatus {
+  UNVERIFIED
+  VERIFIED
+}
+
+enum OrderStatus {
+  MENUNGGU_KONFIRMASI
+  DIBAYAR
+  DIPROSES
+  SUKSES
+  GAGAL
+  PERLU_REFUND
+  REFUND_SELESAI
+  EXPIRED
+  DIBATALKAN
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Admin {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  firebase_uid String?   @unique
+  name         String
+  photo_url    String?
+  role         AdminRole @default(ADMIN)
+  active       Boolean   @default(true)
+  last_login_at DateTime?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+
+  verifiedCustomers Customer[]           @relation("CustomerVerifiedBy")
+  verifications     PaymentVerification[] @relation("VerificationAdmin")
+  activityLogs      AdminActivityLog[]
+}
+
+model Category {
+  id           String       @id @default(cuid())
+  name         String
+  slug         String       @unique
+  parent_id    String?
+  parent       Category?    @relation("CategoryTree", fields: [parent_id], references: [id])
+  children     Category[]   @relation("CategoryTree")
+  icon_path    String?
+  icon_color   String       @default("#00B2FF")
+  show_in_menu Boolean      @default(true)
+  sort_order   Int          @default(0)
+  status       RecordStatus @default(ACTIVE)
+  created_at   DateTime     @default(now())
+  updated_at   DateTime     @updatedAt
+
+  services Service[]
+}
+
+model Service {
+  id                 String       @id @default(cuid())
+  name               String
+  slug               String       @unique
+  category_id        String
+  category           Category     @relation(fields: [category_id], references: [id])
+  type               ServiceType  @default(PRABAYAR)
+  is_pulsa_operator  Boolean      @default(false)
+  supports_check_id  Boolean      @default(false)
+  icon_path          String?
+  header_banner_path String?
+  accent_color       String       @default("#00B2FF")
+  featured_order     Int?
+  popular_panel_group String?
+  description        String       @default("")
+  how_to_find_id     String?
+  faq                Json?
+  field_config       Json
+  number_prefixes    Json         @default("[]")
+  status             RecordStatus @default(ACTIVE)
+  created_at         DateTime     @default(now())
+  updated_at         DateTime     @updatedAt
+
+  products Product[]
+  orders   Order[]
+}
+
+model Product {
+  id                 String        @id @default(cuid())
+  service_id         String
+  service            Service       @relation(fields: [service_id], references: [id])
+  name               String
+  group_name         String        @default("Umum")
+  description        String        @default("")
+  validity           String?
+  supplier_sku       String
+  cost_price         Int
+  margin_type        MarginType    @default(NOMINAL)
+  margin_value       Int           @default(0)
+  selling_price      Int
+  admin_fee          Int           @default(0)
+  status             ProductStatus @default(ACTIVE)
+  sort_order         Int           @default(0)
+  extra_field_config Json?
+  created_at         DateTime      @default(now())
+  updated_at         DateTime      @updatedAt
+
+  orders Order[]
+}
+
+model PaymentAccount {
+  id              String       @id @default(cuid())
+  bank_name       String
+  account_number  String
+  account_holder  String
+  qris_image_path String?
+  sort_order      Int          @default(0)
+  status          RecordStatus @default(ACTIVE)
+  created_at      DateTime     @default(now())
+  updated_at      DateTime     @updatedAt
+}
+
+model Customer {
+  id                   String                     @id @default(cuid())
+  name                 String
+  whatsapp             String                     @unique
+  email                String?
+  notes                String?
+  status               CustomerStatus             @default(ACTIVE)
+  verification_status  CustomerVerificationStatus @default(UNVERIFIED)
+  verified_by_admin_id String?
+  verified_by_admin    Admin?                     @relation("CustomerVerifiedBy", fields: [verified_by_admin_id], references: [id])
+  verified_at          DateTime?
+  deleted_at           DateTime?
+  created_at           DateTime                   @default(now())
+  updated_at           DateTime                   @updatedAt
+
+  orders Order[]
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  kode_order    String      @unique
+  order_token   String      @unique
+  customer_id   String
+  customer      Customer    @relation(fields: [customer_id], references: [id])
+  service_id    String
+  service       Service     @relation(fields: [service_id], references: [id])
+  product_id    String
+  product       Product     @relation(fields: [product_id], references: [id])
+  target_data   Json
+  wa_message    String
+  total         Int
+  cost_price    Int
+  admin_fee     Int         @default(0)
+  status_bayar  String      @default("UNPAID")
+  status        OrderStatus @default(MENUNGGU_KONFIRMASI)
+  sn            String?
+  supplier_ref  String?     @unique
+  expires_at    DateTime
+  paid_at       DateTime?
+  deleted_at    DateTime?
+  created_at    DateTime    @default(now())
+  updated_at    DateTime    @updatedAt
+
+  verifications PaymentVerification[]
+  logs          OrderLog[]
+
+  @@index([status])
+  @@index([created_at])
+  @@index([customer_id])
+}
+
+model PaymentVerification {
+  id                   String             @id @default(cuid())
+  order_id             String
+  order                Order              @relation(fields: [order_id], references: [id])
+  status               VerificationStatus @default(PENDING)
+  proof_path           String?
+  amount_received      Int?
+  payment_method       String?
+  payment_note         String?
+  reject_reason        String?
+  verified_by_admin_id String?
+  verified_by_admin    Admin?             @relation("VerificationAdmin", fields: [verified_by_admin_id], references: [id])
+  verified_at          DateTime?
+  deleted_at           DateTime?
+  created_at           DateTime           @default(now())
+  updated_at           DateTime           @updatedAt
+
+  @@index([order_id])
+  @@index([status])
+}
+
+model OrderLog {
+  id         String   @id @default(cuid())
+  order_id   String
+  order      Order    @relation(fields: [order_id], references: [id])
+  actor      String
+  action     String
+  detail     String
+  created_at DateTime @default(now())
+}
+
+model AdminActivityLog {
+  id          String   @id @default(cuid())
+  admin_id    String?
+  admin       Admin?   @relation(fields: [admin_id], references: [id])
+  admin_email String
+  action      String
+  entity_type String
+  entity_id   String
+  before_data Json?
+  after_data  Json?
+  created_at  DateTime @default(now())
+}
+
+model InquiryCache {
+  id           String   @id @default(cuid())
+  service_slug String
+  customer_no  String
+  payload      Json
+  expires_at   DateTime
+  created_at   DateTime @default(now())
+}
+
+model RateLimit {
+  id           String   @id @default(cuid())
+  key          String   @unique
+  count        Int      @default(1)
+  window_start DateTime @default(now())
+}
+
+model SearchLog {
+  id      String   @id @default(cuid())
+  term    String   @unique
+  count   Int      @default(1)
+  last_at DateTime @default(now())
+}
+
+model Banner {
+  id         String       @id @default(cuid())
+  image_path String
+  title      String
+  subtitle   String       @default("")
+  link       String       @default("")
+  sort_order Int          @default(0)
+  status     RecordStatus @default(ACTIVE)
+  created_at DateTime     @default(now())
+}
+
+model Article {
+  id         String       @id @default(cuid())
+  title      String
+  slug       String       @unique
+  excerpt    String
+  body       String
+  cover_path String?
+  status     RecordStatus @default(ACTIVE)
+  created_at DateTime     @default(now())
+}
+
+model Setting {
+  id         String   @id @default("global")
+  data       Json
+  updated_at DateTime @updatedAt
+}

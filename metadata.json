@@ -1,0 +1,6 @@
+{
+  "name": "KilatPay — PPOB & Top-Up Marketplace",
+  "description": "Website e-commerce PPOB PAY-GO untuk Top Up Game, E-Wallet, Pulsa & Paket Data, dan Pembayaran Tagihan dengan checkout langsung via WhatsApp Admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

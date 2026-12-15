@@ -1,0 +1,21 @@
+-- Aktifkan Row Level Security (RLS) pada semua tabel tanpa policy publik (anon/authenticated)
+-- Jalankan setelah migrasi Prisma di Supabase PostgreSQL.
+
+ALTER TABLE "Admin" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Category" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Service" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Product" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PaymentAccount" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Customer" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Order" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PaymentVerification" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "OrderLog" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AdminActivityLog" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "InquiryCache" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "RateLimit" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "SearchLog" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Banner" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Article" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Setting" ENABLE ROW LEVEL SECURITY;
+
+-- Tidak ada policy untuk role anon/authenticated: akses hanya melalui Prisma dengan service role di server.
