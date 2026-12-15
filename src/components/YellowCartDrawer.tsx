@@ -19,9 +19,18 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
   } = useCart();
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successCodes, setSuccessCodes] = useState<string[] | null>(null);
+  const [createdOrder, setCreatedOrder] = useState<{
+    codes: string[];
+    waUrl: string;
+  } | null>(null);
+
+  const isPhoneValid = /^(08|628|\+628)\d{7,12}$/.test(customerPhone.replace(/\s+/g, ''));
+  const isFormValid =
+    customerName.trim().length >= 2 && isPhoneValid && selectedItems.length > 0;
 
   // Quick add form if cart is empty or user wants to add manually
   const [quickProduct, setQuickProduct] = useState('');
@@ -43,24 +52,30 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedItems.length === 0) return;
+    if (!isFormValid) return;
     setError(null);
-    setSuccessCodes(null);
+    setCreatedOrder(null);
     setLoading(true);
     try {
-      const codes = await submitCartOrdersToSupabase(selectedItems, customerName, customerPhone);
+      const itemsWithNotes = selectedItems.map((i) => ({
+        ...i,
+        notes: [customerEmail ? `Email: ${customerEmail}` : '', notes].filter(Boolean).join(' | '),
+      }));
+      const codes = await submitCartOrdersToSupabase(itemsWithNotes, customerName, customerPhone);
       const waTarget = normalizeWhatsappId(adminWhatsapp || '6281225203731');
-      const lines = selectedItems
+      const detailLines = selectedItems
         .map(
-          (item, i) =>
-            `${i + 1}. ${item.productName} x${item.quantity || 1} (Tujuan: ${item.targetNumber}) - ${formatRupiah(item.amount * (item.quantity || 1))}`
+          (item) =>
+            `- Produk: ${item.productName}${
+              (item.quantity || 1) > 1 ? ` (x${item.quantity})` : ''
+            }\n- Tujuan / UID: ${item.targetNumber}`
         )
         .join('\n');
       const waText = encodeURIComponent(
-        `Halo Admin PAYGO, saya mau konfirmasi pesanan:\nKode: ${codes.join(', ')}\nNama: ${customerName}\nNo. WA: ${customerPhone}\n\nDaftar Pesanan:\n${lines}\n\nTotal: ${formatRupiah(totalAmount)}`
+        `Halo Admin PAY-GO! 👋\n\nSaya ingin melakukan pemesanan layanan digital dengan detail sebagai berikut:\n\n📋 *Detail Pesanan*\n${detailLines}\n- Total Pembayaran: *${formatRupiah(totalAmount)}*\n\n👤 *Data Pemesan*\n- Nama: ${customerName.trim()}\n- No. WhatsApp: ${customerPhone.trim()}\n- Kode Order: ${codes.join(', ')}${notes.trim() ? `\n- Catatan: ${notes.trim()}` : ''}\n\nMohon informasi mengenai metode pembayaran yang tersedia beserta nomor rekening atau QRIS untuk menyelesaikan transaksi.\n\nSaya menunggu konfirmasi dari Admin PAY-GO.\n\nTerima kasih atas bantuannya! 🙏\n\n*PAY-GO — Your Digital Needs, Made Easy!* ✨`
       );
-      window.open(`https://wa.me/${waTarget}?text=${waText}`, '_blank', 'noopener,noreferrer');
-      setSuccessCodes(codes);
+      const waUrl = `https://wa.me/${waTarget}?text=${waText}`;
+      setCreatedOrder({ codes, waUrl });
       removeSelected();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Checkout gagal');
@@ -97,13 +112,24 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
-              {successCodes && (
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-300">
-                  <div className="flex items-center gap-2 font-semibold text-emerald-400 mb-1">
+              {createdOrder && (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-200 space-y-3">
+                  <div className="flex items-center gap-2 font-semibold text-emerald-400">
                     <CheckCircle2 className="h-4 w-4" />
-                    Pesanan berhasil dikirim ke Admin!
+                    Pesanan berhasil disimpan!
                   </div>
-                  <p>Kode pesanan: {successCodes.join(', ')}</p>
+                  <p>
+                    Kode Order: <strong className="font-mono">{createdOrder.codes.join(', ')}</strong>
+                  </p>
+                  <a
+                    href={createdOrder.waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-2.5 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-emerald-400"
+                  >
+                    Hubungi Admin via WhatsApp
+                    <ArrowRight className="h-4 w-4" />
+                  </a>
                 </div>
               )}
 
@@ -247,29 +273,50 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
                 <input
                   type="text"
                   required
-                  placeholder="Nama Anda"
+                  placeholder="Nama Lengkap *"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
                 />
+                <div>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="Nomor WhatsApp (08xxx / 628xxx) *"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
+                  />
+                  {customerPhone && !isPhoneValid && (
+                    <p className="mt-1 text-[11px] text-rose-400">
+                      Format nomor WhatsApp tidak valid (contoh: 081234567890)
+                    </p>
+                  )}
+                </div>
                 <input
-                  type="tel"
-                  required
-                  placeholder="No. WhatsApp (08xxx)"
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  type="email"
+                  placeholder="Email (opsional)"
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
+                />
+                <input
+                  type="text"
+                  placeholder="Catatan tambahan (opsional)"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
                   className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
                 />
                 <button
                   type="submit"
-                  disabled={loading || selectedItems.length === 0}
+                  disabled={loading || !isFormValid}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-3 text-xs font-extrabold uppercase tracking-wider text-slate-950 transition hover:bg-amber-300 disabled:opacity-50"
                 >
                   {loading ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <>
-                      <span>Checkout ({selectedItems.length})</span>
+                      <span>Buat Pesanan ({selectedItems.length})</span>
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}
