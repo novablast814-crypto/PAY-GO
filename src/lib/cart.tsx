@@ -6,6 +6,7 @@ export interface CartItem {
   targetNumber: string;
   amount: number;
   quantity: number;
+  selected?: boolean;
   notes?: string;
 }
 
@@ -13,10 +14,14 @@ interface CartContextValue {
   items: CartItem[];
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
-  addItem: (item: Omit<CartItem, 'id' | 'quantity'>) => void;
+  addItem: (item: Omit<CartItem, 'id' | 'quantity' | 'selected'>) => void;
   updateQuantity: (id: string, delta: number) => void;
+  toggleSelect: (id: string) => void;
+  toggleSelectAll: (checked: boolean) => void;
   removeItem: (id: string) => void;
+  removeSelected: () => void;
   clearCart: () => void;
+  selectedItems: CartItem[];
   totalAmount: number;
 }
 
@@ -42,9 +47,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [items]);
 
-  const addItem = (item: Omit<CartItem, 'id' | 'quantity'>) => {
+  const addItem = (item: Omit<CartItem, 'id' | 'quantity' | 'selected'>) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setItems((prev) => [...prev, { ...item, id, quantity: 1 }]);
+    setItems((prev) => [...prev, { ...item, id, quantity: 1, selected: true }]);
     setIsOpen(true);
   };
 
@@ -56,13 +61,28 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const toggleSelect = (id: string) => {
+    setItems((prev) =>
+      prev.map((i) => (i.id === id ? { ...i, selected: i.selected === false } : i))
+    );
+  };
+
+  const toggleSelectAll = (checked: boolean) => {
+    setItems((prev) => prev.map((i) => ({ ...i, selected: checked })));
+  };
+
   const removeItem = (id: string) => {
     setItems((prev) => prev.filter((i) => i.id !== id));
   };
 
+  const removeSelected = () => {
+    setItems((prev) => prev.filter((i) => i.selected === false));
+  };
+
   const clearCart = () => setItems([]);
 
-  const totalAmount = items.reduce((sum, i) => sum + i.amount * (i.quantity || 1), 0);
+  const selectedItems = items.filter((i) => i.selected !== false);
+  const totalAmount = selectedItems.reduce((sum, i) => sum + i.amount * (i.quantity || 1), 0);
 
   return (
     <CartContext.Provider
@@ -72,8 +92,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setIsOpen,
         addItem,
         updateQuantity,
+        toggleSelect,
+        toggleSelectAll,
         removeItem,
+        removeSelected,
         clearCart,
+        selectedItems,
         totalAmount,
       }}
     >

@@ -1146,37 +1146,46 @@ export function OrderPage({
             )}
           </div>
         )}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-stretch gap-2">
+          <a
+            href={`https://wa.me/${normalizeWhatsappId(adminWhatsapp)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Chat Admin"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#38434A] bg-[#1B2023] text-slate-200 hover:border-amber-400 hover:text-amber-400"
+          >
+            <MessageCircle className="h-5 w-5" />
+          </a>
+
           <button
             type="button"
-            onClick={() => setMobileSheetOpen((v) => !v)}
-            className="text-left cursor-pointer"
+            disabled={!selectedProduct}
+            aria-label="Tambahkan ke Keranjang"
+            onClick={() => {
+              if (!selectedProduct) return;
+              const targetVal =
+                Object.values(targetValues).find((v) => String(v).trim() !== '') || '-';
+              addItem({
+                productName: `${service?.name ? `${service.name} - ` : ''}${selectedProduct.name}`,
+                targetNumber: String(targetVal),
+                amount: selectedProduct.sellingPrice + (selectedProduct.adminFee || 0),
+              });
+            }}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#38434A] bg-[#1B2023] text-amber-400 hover:border-amber-400 disabled:opacity-40 cursor-pointer"
           >
-            <div className="text-[11px] text-[#9AA7AD] flex items-center gap-1">
-              <span>Jumlah total</span>
-              {mobileSheetOpen ? (
-                <ChevronDown className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronUp className="w-3.5 h-3.5" />
-              )}
-            </div>
-            <div className="font-display font-extrabold text-lg text-[#00B2FF] tabular-nums">
-              {totalAmount > 0 ? formatRupiah(totalAmount) : 'Rp 0'}
-            </div>
+            <ShoppingCart className="h-5 w-5" />
           </button>
 
           <button
             type="button"
-            disabled={submitting}
+            disabled={submitting || !isReadyToOrder}
             onClick={handleSubmitOrder}
-            className="h-11 px-4 rounded-xl bg-[#00B2FF] hover:bg-[#26C0FF] disabled:opacity-60 text-[#161A1C] font-display font-extrabold text-xs uppercase tracking-wide flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex-1 h-12 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:bg-[#38434A] disabled:text-[#9AA7AD] text-slate-950 font-display font-extrabold text-xs flex flex-col items-center justify-center leading-tight cursor-pointer"
           >
-            {submitting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <MessageCircle className="w-4 h-4" />
-            )}
-            <span>Pesan via WhatsApp</span>
+            <span>{submitting ? 'Memproses...' : 'Beli Sekarang'}</span>
+            <span className="text-[11px] font-bold tabular-nums">
+              {totalAmount > 0 ? formatRupiah(totalAmount) : 'Rp 0'}
+            </span>
           </button>
         </div>
       </div>

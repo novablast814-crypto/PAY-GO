@@ -4,8 +4,19 @@ import { submitCartOrdersToSupabase, useCart } from '../lib/cart.tsx';
 import { formatRupiah, normalizeWhatsappId } from '../types/ppob.ts';
 
 export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) {
-  const { items, isOpen, setIsOpen, addItem, updateQuantity, removeItem, clearCart, totalAmount } =
-    useCart();
+  const {
+    items,
+    isOpen,
+    setIsOpen,
+    addItem,
+    updateQuantity,
+    toggleSelect,
+    toggleSelectAll,
+    removeItem,
+    removeSelected,
+    selectedItems,
+    totalAmount,
+  } = useCart();
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [loading, setLoading] = useState(false);
@@ -32,17 +43,17 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (items.length === 0) return;
+    if (selectedItems.length === 0) return;
     setError(null);
     setSuccessCodes(null);
     setLoading(true);
     try {
-      const codes = await submitCartOrdersToSupabase(items, customerName, customerPhone);
+      const codes = await submitCartOrdersToSupabase(selectedItems, customerName, customerPhone);
       const waTarget = normalizeWhatsappId(adminWhatsapp || '6281225203731');
-      const lines = items
+      const lines = selectedItems
         .map(
           (item, i) =>
-            `${i + 1}. ${item.productName} (Tujuan: ${item.targetNumber}) - ${formatRupiah(item.amount)}`
+            `${i + 1}. ${item.productName} x${item.quantity || 1} (Tujuan: ${item.targetNumber}) - ${formatRupiah(item.amount * (item.quantity || 1))}`
         )
         .join('\n');
       const waText = encodeURIComponent(
@@ -50,7 +61,7 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
       );
       window.open(`https://wa.me/${waTarget}?text=${waText}`, '_blank', 'noopener,noreferrer');
       setSuccessCodes(codes);
-      clearCart();
+      removeSelected();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Checkout gagal');
     } finally {
@@ -70,8 +81,10 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
                   <ShoppingCart className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-white">Keranjang Belanja</h2>
-                  <p className="text-xs text-slate-400">{items.length} item dalam keranjang</p>
+                  <h2 className="text-base font-bold text-white">
+                    Keranjang Saya ({items.length})
+                  </h2>
+                  <p className="text-xs text-slate-400">Pilih item lalu Checkout ke Admin WA</p>
                 </div>
               </div>
               <button
@@ -154,11 +167,21 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
                       className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-2"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold text-white">
-                            {item.productName}
-                          </p>
-                          <p className="text-[11px] text-slate-400">Tujuan: {item.targetNumber}</p>
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={item.selected !== false}
+                            onChange={() => toggleSelect(item.id)}
+                            className="mt-1 h-4 w-4 accent-amber-400 cursor-pointer"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-semibold text-white">
+                              {item.productName}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              Tujuan: {item.targetNumber}
+                            </p>
+                          </div>
                         </div>
                         <button
                           type="button"
@@ -204,13 +227,22 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
                 onSubmit={handleCheckout}
                 className="border-t border-slate-800 bg-slate-950/80 p-5 space-y-3"
               >
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span>Subtotal ({items.length} item)</span>
-                  <span>{formatRupiah(totalAmount)}</span>
-                </div>
-                <div className="flex items-center justify-between text-sm font-bold">
-                  <span className="text-white">Total Pembayaran</span>
-                  <span className="text-amber-400">{formatRupiah(totalAmount)}</span>
+                <div className="flex items-center justify-between text-xs">
+                  <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={items.length > 0 && selectedItems.length === items.length}
+                      onChange={(e) => toggleSelectAll(e.target.checked)}
+                      className="h-4 w-4 accent-amber-400 cursor-pointer"
+                    />
+                    <span>Semua</span>
+                  </label>
+                  <div className="text-right">
+                    <span className="text-slate-400 mr-2">Total:</span>
+                    <span className="text-sm font-bold text-amber-400">
+                      {formatRupiah(totalAmount)}
+                    </span>
+                  </div>
                 </div>
                 <input
                   type="text"
@@ -230,14 +262,14 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
                 />
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || selectedItems.length === 0}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-3 text-xs font-extrabold uppercase tracking-wider text-slate-950 transition hover:bg-amber-300 disabled:opacity-50"
                 >
                   {loading ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <>
-                      <span>LANJUTKAN CHECKOUT</span>
+                      <span>Checkout ({selectedItems.length})</span>
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}
