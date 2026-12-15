@@ -1147,16 +1147,6 @@ export function OrderPage({
           </div>
         )}
         <div className="flex items-stretch gap-2">
-          <a
-            href={`https://wa.me/${normalizeWhatsappId(adminWhatsapp)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Chat Admin"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#38434A] bg-[#1B2023] text-slate-200 hover:border-amber-400 hover:text-amber-400"
-          >
-            <MessageCircle className="h-5 w-5" />
-          </a>
-
           <button
             type="button"
             disabled={!selectedProduct}
