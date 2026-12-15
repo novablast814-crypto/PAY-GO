@@ -1,0 +1,119 @@
+import React, { createContext, useContext, useEffect, useState } from 'react';
+
+export interface CartItem {
+  id: string;
+  productName: string;
+  targetNumber: string;
+  amount: number;
+  notes?: string;
+}
+
+interface CartContextValue {
+  items: CartItem[];
+  isOpen: boolean;
+  setIsOpen: (open: boolean) => void;
+  addItem: (item: Omit<CartItem, 'id'>) => void;
+  removeItem: (id: string) => void;
+  clearCart: () => void;
+  totalAmount: number;
+}
+
+const CartContext = createContext<CartContextValue | null>(null);
+const STORAGE_KEY = 'paygo_yellow_cart';
+
+export function CartProvider({ children }: { children: React.ReactNode }) {
+  const [items, setItems] = useState<CartItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? (JSON.parse(saved) as CartItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [items]);
+
+  const addItem = (item: Omit<CartItem, 'id'>) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setItems((prev) => [...prev, { ...item, id }]);
+    setIsOpen(true);
+  };
+
+  const removeItem = (id: string) => {
+    setItems((prev) => prev.filter((i) => i.id !== id));
+  };
+
+  const clearCart = () => setItems([]);
+
+  const totalAmount = items.reduce((sum, i) => sum + i.amount, 0);
+
+  return (
+    <CartContext.Provider
+      value={{ items, isOpen, setIsOpen, addItem, removeItem, clearCart, totalAmount }}
+    >
+      {children}
+    </CartContext.Provider>
+  );
+}
+
+export function useCart() {
+  const ctx = useContext(CartContext);
+  if (!ctx) throw new Error('useCart must be used inside CartProvider');
+  return ctx;
+}
+
+export async function submitCartOrdersToSupabase(
+  items: CartItem[],
+  customerName: string,
+  customerPhone: string
+): Promise<string[]> {
+  const supabaseUrl = (import.meta as unknown as { env?: Record<string, string> }).env
+    ?.VITE_SUPABASE_URL;
+  const supabaseAnonKey = (import.meta as unknown as { env?: Record<string, string> }).env
+    ?.VITE_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    throw new Error('VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY belum diatur di Railway');
+  }
+
+  const createdCodes: string[] = [];
+  const payload = items.map((item, idx) => {
+    const code = `PG-${Date.now().toString().slice(-6)}${idx + 1}`;
+    createdCodes.push(code);
+    return {
+      order_code: code,
+      customer_name: customerName.trim() || 'Guest',
+      customer_phone: customerPhone.trim() || '',
+      product_name: item.productName,
+      target_number: item.targetNumber,
+      amount: item.amount,
+      status: 'MENUNGGU_KONFIRMASI',
+      notes: item.notes || null,
+    };
+  });
+
+  const res = await fetch(`${supabaseUrl}/rest/v1/orders`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: supabaseAnonKey,
+      Authorization: `Bearer ${supabaseAnonKey}`,
+      Prefer: 'return=minimal',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Gagal mengirim pesanan ke Supabase: ${errText}`);
+  }
+
+  return createdCodes;
+}

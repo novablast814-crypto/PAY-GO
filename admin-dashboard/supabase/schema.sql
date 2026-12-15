@@ -152,6 +152,15 @@ drop policy if exists "Admin full access orders" on public.orders;
 create policy "Admin full access orders" on public.orders
   for all using (public.is_active_admin()) with check (public.is_active_admin());
 
+drop policy if exists "Public can create orders" on public.orders;
+create policy "Public can create orders" on public.orders
+  for insert to anon, authenticated with check (true);
+
+grant usage on schema public to anon, authenticated;
+grant insert on public.orders to anon;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant execute on function public.is_active_admin() to authenticated;
+
 drop policy if exists "Admin full access app_settings" on public.app_settings;
 create policy "Admin full access app_settings" on public.app_settings
   for all using (public.is_active_admin()) with check (public.is_active_admin());

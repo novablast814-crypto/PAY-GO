@@ -9,6 +9,8 @@ import type {
 } from './types/ppob.ts';
 import { RouterProvider, useRouter } from './lib/router.tsx';
 import { PublicLayout } from './components/PublicLayout.tsx';
+import { CartProvider } from './lib/cart.tsx';
+import { YellowCartDrawer } from './components/YellowCartDrawer.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { CategoryAndSearchPage } from './pages/CategoryAndSearchPage.tsx';
 import { OrderPage } from './pages/OrderPage.tsx';
@@ -195,6 +197,7 @@ function AppRouter() {
       hideFloatingChat={isOrderPage}
     >
       {renderPage()}
+      <YellowCartDrawer />
     </PublicLayout>
   );
 }
@@ -202,7 +205,9 @@ function AppRouter() {
 export default function App() {
   return (
     <RouterProvider>
-      <AppRouter />
+      <CartProvider>
+        <AppRouter />
+      </CartProvider>
     </RouterProvider>
   );
 }
