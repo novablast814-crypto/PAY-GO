@@ -285,16 +285,16 @@ export function PublicLayout({
               <Search className="w-5 h-5" />
             </button>
 
-            {/* Keranjang Kuning button near Cek Pesanan */}
+            {/* Keranjang Kuning button near Cek Pesanan (icon only) */}
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="h-10 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              aria-label="Keranjang"
+              className="relative h-10 w-10 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
             >
               <ShoppingCart className="w-4 h-4" />
-              <span className="hidden sm:inline">Keranjang</span>
               {cartItems.length > 0 && (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-950 px-1.5 text-[11px] font-bold text-amber-400">
+                <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-950 px-1 text-[10px] font-bold text-amber-400 border border-amber-400">
                   {cartItems.length}
                 </span>
               )}
