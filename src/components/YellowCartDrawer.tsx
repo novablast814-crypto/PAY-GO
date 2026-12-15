@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { ShoppingCart, Trash2, X, CheckCircle2, Loader2, Plus } from 'lucide-react';
+import { ShoppingCart, Trash2, X, CheckCircle2, Loader2, Plus, Minus, ArrowRight } from 'lucide-react';
 import { submitCartOrdersToSupabase, useCart } from '../lib/cart.tsx';
 import { formatRupiah, normalizeWhatsappId } from '../types/ppob.ts';
 
 export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) {
-  const { items, isOpen, setIsOpen, addItem, removeItem, clearCart, totalAmount } = useCart();
+  const { items, isOpen, setIsOpen, addItem, updateQuantity, removeItem, clearCart, totalAmount } =
+    useCart();
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [loading, setLoading] = useState(false);
@@ -69,8 +70,8 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
                   <ShoppingCart className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-white">Keranjang Kuning</h2>
-                  <p className="text-xs text-slate-400">Checkout langsung ke Admin</p>
+                  <h2 className="text-base font-bold text-white">Keranjang Belanja</h2>
+                  <p className="text-xs text-slate-400">{items.length} item dalam keranjang</p>
                 </div>
               </div>
               <button
@@ -150,24 +151,47 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
                   items.map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 p-3"
+                      className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-2"
                     >
-                      <div className="min-w-0 pr-2">
-                        <p className="truncate text-xs font-semibold text-white">
-                          {item.productName}
-                        </p>
-                        <p className="text-[11px] text-slate-400">Tujuan: {item.targetNumber}</p>
-                        <p className="mt-0.5 text-xs font-bold text-amber-400">
-                          {formatRupiah(item.amount)}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-white">
+                            {item.productName}
+                          </p>
+                          <p className="text-[11px] text-slate-400">Tujuan: {item.targetNumber}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeItem(item.id)}
+                          className="rounded-lg p-1 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-2 py-1">
+                          <button
+                            type="button"
+                            onClick={() => updateQuantity(item.id, -1)}
+                            className="text-slate-400 hover:text-white"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="min-w-5 text-center text-xs font-semibold text-white">
+                            {item.quantity || 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateQuantity(item.id, 1)}
+                            className="text-slate-400 hover:text-white"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <p className="text-xs font-bold text-amber-400">
+                          {formatRupiah(item.amount * (item.quantity || 1))}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => removeItem(item.id)}
-                        className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
                     </div>
                   ))
                 )}
@@ -180,9 +204,13 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
                 onSubmit={handleCheckout}
                 className="border-t border-slate-800 bg-slate-950/80 p-5 space-y-3"
               >
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-slate-400">Total ({items.length} item)</span>
-                  <span className="font-bold text-amber-400">{formatRupiah(totalAmount)}</span>
+                <div className="flex items-center justify-between text-xs text-slate-400">
+                  <span>Subtotal ({items.length} item)</span>
+                  <span>{formatRupiah(totalAmount)}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm font-bold">
+                  <span className="text-white">Total Pembayaran</span>
+                  <span className="text-amber-400">{formatRupiah(totalAmount)}</span>
                 </div>
                 <input
                   type="text"
@@ -203,10 +231,16 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-300 disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-3 text-xs font-extrabold uppercase tracking-wider text-slate-950 transition hover:bg-amber-300 disabled:opacity-50"
                 >
-                  {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {loading ? 'Mengirim...' : 'Checkout Sekarang'}
+                  {loading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <span>LANJUTKAN CHECKOUT</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
                 </button>
               </form>
             )}

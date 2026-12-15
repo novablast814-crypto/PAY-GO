@@ -1025,38 +1025,40 @@ export function OrderPage({
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={submitting || !isReadyToOrder}
-            onClick={handleSubmitOrder}
-            className="w-full h-12 rounded-xl bg-[#00B2FF] hover:bg-[#26C0FF] disabled:bg-[#38434A] disabled:text-[#9AA7AD] text-[#161A1C] font-display font-extrabold text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
-          >
-            {submitting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <MessageCircle className="w-4 h-4" />
-            )}
-            <span>{submitting ? 'Memproses...' : 'PESAN VIA WHATSAPP'}</span>
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              disabled={!selectedProduct}
+              onClick={() => {
+                if (!selectedProduct) return;
+                const targetVal =
+                  Object.values(targetValues).find((v) => String(v).trim() !== '') || '-';
+                addItem({
+                  productName: `${service?.name ? `${service.name} - ` : ''}${selectedProduct.name}`,
+                  targetNumber: String(targetVal),
+                  amount: selectedProduct.sellingPrice + (selectedProduct.adminFee || 0),
+                });
+              }}
+              className="h-12 px-4 rounded-xl border border-[#38434A] hover:border-amber-400 bg-[#1B2023] text-amber-400 disabled:opacity-40 font-display font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+            >
+              <ShoppingCart className="w-4 h-4" />
+              <span>Tambahkan ke Keranjang</span>
+            </button>
 
-          <button
-            type="button"
-            disabled={!selectedProduct}
-            onClick={() => {
-              if (!selectedProduct) return;
-              const targetVal =
-                Object.values(targetValues).find((v) => String(v).trim() !== '') || '-';
-              addItem({
-                productName: `${service?.name ? `${service.name} - ` : ''}${selectedProduct.name}`,
-                targetNumber: String(targetVal),
-                amount: selectedProduct.sellingPrice + (selectedProduct.adminFee || 0),
-              });
-            }}
-            className="mt-2.5 w-full h-11 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:bg-[#38434A] disabled:text-[#9AA7AD] text-slate-950 font-display font-extrabold text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
-          >
-            <ShoppingCart className="w-4 h-4" />
-            <span>MASUKKAN KE KERANJANG</span>
-          </button>
+            <button
+              type="button"
+              disabled={submitting || !isReadyToOrder}
+              onClick={handleSubmitOrder}
+              className="h-12 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:bg-[#38434A] disabled:text-[#9AA7AD] text-slate-950 font-display font-extrabold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+            >
+              {submitting ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <MessageCircle className="w-4 h-4" />
+              )}
+              <span>{submitting ? 'Memproses...' : 'Beli Sekarang'}</span>
+            </button>
+          </div>
 
           <p className="mt-3 text-xs text-[#9AA7AD] text-center leading-relaxed">
             Terhubung langsung ke WhatsApp Admin{' '}

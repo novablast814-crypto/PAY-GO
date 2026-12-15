@@ -5,6 +5,7 @@ export interface CartItem {
   productName: string;
   targetNumber: string;
   amount: number;
+  quantity: number;
   notes?: string;
 }
 
@@ -12,7 +13,8 @@ interface CartContextValue {
   items: CartItem[];
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
-  addItem: (item: Omit<CartItem, 'id'>) => void;
+  addItem: (item: Omit<CartItem, 'id' | 'quantity'>) => void;
+  updateQuantity: (id: string, delta: number) => void;
   removeItem: (id: string) => void;
   clearCart: () => void;
   totalAmount: number;
@@ -40,10 +42,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [items]);
 
-  const addItem = (item: Omit<CartItem, 'id'>) => {
+  const addItem = (item: Omit<CartItem, 'id' | 'quantity'>) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setItems((prev) => [...prev, { ...item, id }]);
+    setItems((prev) => [...prev, { ...item, id, quantity: 1 }]);
     setIsOpen(true);
+  };
+
+  const updateQuantity = (id: string, delta: number) => {
+    setItems((prev) =>
+      prev
+        .map((i) => (i.id === id ? { ...i, quantity: (i.quantity || 1) + delta } : i))
+        .filter((i) => i.quantity > 0)
+    );
   };
 
   const removeItem = (id: string) => {
@@ -52,11 +62,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = () => setItems([]);
 
-  const totalAmount = items.reduce((sum, i) => sum + i.amount, 0);
+  const totalAmount = items.reduce((sum, i) => sum + i.amount * (i.quantity || 1), 0);
 
   return (
     <CartContext.Provider
-      value={{ items, isOpen, setIsOpen, addItem, removeItem, clearCart, totalAmount }}
+      value={{
+        items,
+        isOpen,
+        setIsOpen,
+        addItem,
+        updateQuantity,
+        removeItem,
+        clearCart,
+        totalAmount,
+      }}
     >
       {children}
     </CartContext.Provider>
@@ -91,9 +110,10 @@ export async function submitCartOrdersToSupabase(
       order_code: code,
       customer_name: customerName.trim() || 'Guest',
       customer_phone: customerPhone.trim() || '',
-      product_name: item.productName,
+      product_name:
+        (item.quantity || 1) > 1 ? `${item.productName} (x${item.quantity})` : item.productName,
       target_number: item.targetNumber,
-      amount: item.amount,
+      amount: item.amount * (item.quantity || 1),
       status: 'MENUNGGU_KONFIRMASI',
       notes: item.notes || null,
     };
