@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { ShoppingCart, Trash2, X, CheckCircle2, Loader2, Plus } from 'lucide-react';
 import { submitCartOrdersToSupabase, useCart } from '../lib/cart.tsx';
-import { formatRupiah } from '../types/ppob.ts';
+import { formatRupiah, normalizeWhatsappId } from '../types/ppob.ts';
 
-export function YellowCartDrawer() {
+export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) {
   const { items, isOpen, setIsOpen, addItem, removeItem, clearCart, totalAmount } = useCart();
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -37,6 +37,17 @@ export function YellowCartDrawer() {
     setLoading(true);
     try {
       const codes = await submitCartOrdersToSupabase(items, customerName, customerPhone);
+      const waTarget = normalizeWhatsappId(adminWhatsapp || '6281225203731');
+      const lines = items
+        .map(
+          (item, i) =>
+            `${i + 1}. ${item.productName} (Tujuan: ${item.targetNumber}) - ${formatRupiah(item.amount)}`
+        )
+        .join('\n');
+      const waText = encodeURIComponent(
+        `Halo Admin PAYGO, saya mau konfirmasi pesanan:\nKode: ${codes.join(', ')}\nNama: ${customerName}\nNo. WA: ${customerPhone}\n\nDaftar Pesanan:\n${lines}\n\nTotal: ${formatRupiah(totalAmount)}`
+      );
+      window.open(`https://wa.me/${waTarget}?text=${waText}`, '_blank', 'noopener,noreferrer');
       setSuccessCodes(codes);
       clearCart();
     } catch (err) {
@@ -48,21 +59,6 @@ export function YellowCartDrawer() {
 
   return (
     <>
-      {/* Floating Keranjang Kuning Button */}
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-20 right-5 z-40 flex items-center gap-2 rounded-full bg-amber-400 px-4 py-3 text-sm font-bold text-slate-950 shadow-xl shadow-amber-500/25 transition hover:bg-amber-300 active:scale-95"
-      >
-        <ShoppingCart className="h-5 w-5" />
-        <span>Keranjang</span>
-        {items.length > 0 && (
-          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-950 px-1.5 text-xs font-bold text-amber-400">
-            {items.length}
-          </span>
-        )}
-      </button>
-
       {/* Drawer */}
       {isOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs">

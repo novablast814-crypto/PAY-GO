@@ -197,7 +197,7 @@ function AppRouter() {
       hideFloatingChat={isOrderPage}
     >
       {renderPage()}
-      <YellowCartDrawer />
+      <YellowCartDrawer adminWhatsapp={bootstrap.settings.adminWhatsapp} />
     </PublicLayout>
   );
 }

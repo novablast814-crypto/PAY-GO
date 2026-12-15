@@ -6,6 +6,7 @@ import {
   Menu,
   ReceiptText,
   Search,
+  ShoppingCart,
   X,
 } from 'lucide-react';
 import {
@@ -17,6 +18,7 @@ import {
   type ServiceItem,
 } from '../types/ppob.ts';
 import { useRouter } from '../lib/router.tsx';
+import { useCart } from '../lib/cart.tsx';
 import { PayGoLogo, ServiceIconTile } from './BrandIcons.tsx';
 
 interface PublicLayoutProps {
@@ -39,6 +41,7 @@ export function PublicLayout({
   children,
 }: PublicLayoutProps) {
   const { navigate, pathname } = useRouter();
+  const { items: cartItems, setIsOpen: setCartOpen } = useCart();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [openMegaSlug, setOpenMegaSlug] = useState<string | null>(null);
   const [mobileAccordion, setMobileAccordion] = useState<string | null>(null);
@@ -280,6 +283,21 @@ export function PublicLayout({
               className="md:hidden p-2 text-[#9AA7AD] hover:text-white rounded-lg cursor-pointer"
             >
               <Search className="w-5 h-5" />
+            </button>
+
+            {/* Keranjang Kuning button near Cek Pesanan */}
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="h-10 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ShoppingCart className="w-4 h-4" />
+              <span className="hidden sm:inline">Keranjang</span>
+              {cartItems.length > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-950 px-1.5 text-[11px] font-bold text-amber-400">
+                  {cartItems.length}
+                </span>
+              )}
             </button>
 
             {/* Primary right-side outline button: Cek Pesanan */}

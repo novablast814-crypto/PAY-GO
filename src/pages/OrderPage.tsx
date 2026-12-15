@@ -9,6 +9,7 @@ import {
   Loader2,
   MessageCircle,
   ShieldCheck,
+  ShoppingCart,
 } from 'lucide-react';
 import type {
   ProductPublic,
@@ -22,6 +23,7 @@ import {
   normalizeWhatsappId,
 } from '../types/ppob.ts';
 import { useRouter } from '../lib/router.tsx';
+import { useCart } from '../lib/cart.tsx';
 import { ServiceIconTile } from '../components/BrandIcons.tsx';
 
 interface OrderPageProps {
@@ -52,6 +54,7 @@ export function OrderPage({
   onOrderCreated,
 }: OrderPageProps) {
   const { navigate } = useRouter();
+  const { addItem } = useCart();
   const [loading, setLoading] = useState(true);
   const [service, setService] = useState<ServiceItem | null>(null);
   const [products, setProducts] = useState<ProductPublic[]>([]);
@@ -655,18 +658,6 @@ export function OrderPage({
                       : 'Masukkan Data Akun / Tujuan'}
                   </h2>
                 </div>
-
-                {service.supportsCheckId && (
-                  <button
-                    type="button"
-                    onClick={handleCheckId}
-                    disabled={checkingId}
-                    className="px-3.5 py-1.5 rounded-lg border border-[#00B2FF] text-[#00B2FF] hover:bg-[#00B2FF]/15 text-xs font-bold uppercase tracking-wide flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    {checkingId && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>Cek ID</span>
-                  </button>
-                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1046,6 +1037,25 @@ export function OrderPage({
               <MessageCircle className="w-4 h-4" />
             )}
             <span>{submitting ? 'Memproses...' : 'PESAN VIA WHATSAPP'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!selectedProduct}
+            onClick={() => {
+              if (!selectedProduct) return;
+              const targetVal =
+                Object.values(targetValues).find((v) => String(v).trim() !== '') || '-';
+              addItem({
+                productName: `${service?.name ? `${service.name} - ` : ''}${selectedProduct.name}`,
+                targetNumber: String(targetVal),
+                amount: selectedProduct.sellingPrice + (selectedProduct.adminFee || 0),
+              });
+            }}
+            className="mt-2.5 w-full h-11 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:bg-[#38434A] disabled:text-[#9AA7AD] text-slate-950 font-display font-extrabold text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <ShoppingCart className="w-4 h-4" />
+            <span>MASUKKAN KE KERANJANG</span>
           </button>
 
           <p className="mt-3 text-xs text-[#9AA7AD] text-center leading-relaxed">
