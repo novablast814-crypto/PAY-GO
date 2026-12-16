@@ -43,6 +43,7 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [productCategoryFilter, setProductCategoryFilter] = useState<string>('ALL');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
 
@@ -466,73 +467,121 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
         )}
 
         {tab === 'products' && (
-          <div className="space-y-4">
-            <form
-              onSubmit={handleAddProduct}
-              className="flex flex-wrap gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4"
-            >
-              <input
-                type="text"
-                placeholder="SKU (mis. ML86)"
-                value={newProdSku}
-                onChange={(e) => setNewProdSku(e.target.value)}
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
-              />
-              <input
-                type="text"
-                placeholder="Nama Produk"
-                value={newProdName}
-                onChange={(e) => setNewProdName(e.target.value)}
-                className="flex-1 min-w-48 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
-              />
-              <input
-                type="number"
-                placeholder="Harga Jual"
-                value={newProdPrice}
-                onChange={(e) => setNewProdPrice(e.target.value)}
-                className="w-36 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
-              />
-              <button
-                type="submit"
-                className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Tambah Produk
-              </button>
-            </form>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Sidebar Kategori Produk */}
+            <aside className="lg:col-span-3 rounded-2xl border border-[#38434A] bg-[#232A2D] p-3 h-fit space-y-1">
+              <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9AA7AD]">
+                Kategori Katalog
+              </p>
+              {[
+                { id: 'ALL', label: 'Semua Produk' },
+                { id: 'top-up-game', label: 'TOP-UP GAME POPULER' },
+                { id: 'e-wallet', label: 'E-WALLET POPULER' },
+                { id: 'aplikasi-streaming', label: 'APLIKASI & STREAMING POPULER' },
+                { id: 'pulsa', label: 'PULSA & PAKET DATA SELURUH OPERATOR' },
+              ].map((cat) => {
+                const active = productCategoryFilter === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setProductCategoryFilter(cat.id)}
+                    className={`w-full text-left rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                      active
+                        ? 'bg-[#00B2FF]/15 text-[#00B2FF] border border-[#00B2FF]/25'
+                        : 'text-[#9AA7AD] hover:bg-[#1E2427] hover:text-white'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </aside>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 text-slate-400">
-                  <tr>
-                    <th className="pb-2">SKU</th>
-                    <th className="pb-2">Nama</th>
-                    <th className="pb-2">Harga Jual</th>
-                    <th className="pb-2">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/60">
-                  {products.map((p) => (
-                    <tr key={p.id}>
-                      <td className="py-2.5 font-mono text-sky-400">{p.sku_code}</td>
-                      <td className="py-2.5">{p.name}</td>
-                      <td className="py-2.5">{formatRupiah(p.selling_price)}</td>
-                      <td className="py-2.5">
-                        <button
-                          onClick={() => void handleToggleProductStatus(p)}
-                          className={`rounded-lg px-2.5 py-1 text-[11px] font-medium ${
-                            p.status === 'ACTIVE'
-                              ? 'bg-emerald-500/15 text-emerald-400'
-                              : 'bg-slate-800 text-slate-400'
-                          }`}
-                        >
-                          {p.status}
-                        </button>
-                      </td>
+            {/* Konten Produk */}
+            <div className="lg:col-span-9 space-y-4">
+              <form
+                onSubmit={handleAddProduct}
+                className="flex flex-wrap gap-3 rounded-2xl border border-[#38434A] bg-[#232A2D] p-4"
+              >
+                <input
+                  type="text"
+                  placeholder="SKU (mis. ML86)"
+                  value={newProdSku}
+                  onChange={(e) => setNewProdSku(e.target.value)}
+                  className="rounded-xl border border-[#38434A] bg-[#161A1C] px-3 py-2 text-xs text-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Nama Produk"
+                  value={newProdName}
+                  onChange={(e) => setNewProdName(e.target.value)}
+                  className="flex-1 min-w-48 rounded-xl border border-[#38434A] bg-[#161A1C] px-3 py-2 text-xs text-white"
+                />
+                <input
+                  type="number"
+                  placeholder="Harga Jual"
+                  value={newProdPrice}
+                  onChange={(e) => setNewProdPrice(e.target.value)}
+                  className="w-36 rounded-xl border border-[#38434A] bg-[#161A1C] px-3 py-2 text-xs text-white"
+                />
+                <button
+                  type="submit"
+                  className="flex items-center gap-1.5 rounded-xl bg-[#00B2FF] px-4 py-2 text-xs font-bold text-[#161A1C] hover:bg-[#26C0FF] cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Tambah Produk
+                </button>
+              </form>
+
+              <div className="rounded-2xl border border-[#38434A] bg-[#232A2D] p-4 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[#38434A] text-[#9AA7AD]">
+                    <tr>
+                      <th className="pb-2">SKU</th>
+                      <th className="pb-2">Nama</th>
+                      <th className="pb-2">Harga Jual</th>
+                      <th className="pb-2">Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-[#38434A]/60">
+                    {products
+                      .filter((p) => {
+                        if (productCategoryFilter === 'ALL') return true;
+                        const name = p.name.toLowerCase();
+                        const sku = p.sku_code.toLowerCase();
+                        if (productCategoryFilter === 'top-up-game')
+                          return /ml|ff|pubg|genshin|valorant|hok|game|diamond|uc/.test(name + ' ' + sku);
+                        if (productCategoryFilter === 'e-wallet')
+                          return /dana|ovo|gopay|shopeepay|linkaja|ewallet/.test(name + ' ' + sku);
+                        if (productCategoryFilter === 'aplikasi-streaming')
+                          return /spotify|netflix|youtube|canva|chatgpt|viu|vidio|wetv|disney/.test(name + ' ' + sku);
+                        if (productCategoryFilter === 'pulsa')
+                          return /pulsa|telkomsel|xl|indosat|tri|axis|smartfren|by\.u|data|kuota/.test(name + ' ' + sku);
+                        return true;
+                      })
+                      .map((p) => (
+                        <tr key={p.id}>
+                          <td className="py-2.5 font-mono text-[#00B2FF]">{p.sku_code}</td>
+                          <td className="py-2.5">{p.name}</td>
+                          <td className="py-2.5">{formatRupiah(p.selling_price)}</td>
+                          <td className="py-2.5">
+                            <button
+                              onClick={() => void handleToggleProductStatus(p)}
+                              className={`rounded-lg px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
+                                p.status === 'ACTIVE'
+                                  ? 'bg-emerald-500/15 text-emerald-400'
+                                  : 'bg-[#161A1C] text-[#9AA7AD]'
+                              }`}
+                            >
+                              {p.status}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
