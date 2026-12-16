@@ -148,12 +148,12 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
   ];
 
   return (
-    <div className="min-h-screen flex bg-slate-950 text-slate-100">
+    <div className="min-h-screen flex bg-[#161A1C] text-white">
       {/* Sidebar */}
-      <aside className="w-64 shrink-0 border-r border-slate-800 bg-slate-900/60 flex flex-col">
-        <div className="p-5 border-b border-slate-800">
+      <aside className="w-64 shrink-0 border-r border-[#38434A] bg-[#1E2427] flex flex-col">
+        <div className="p-5 border-b border-[#38434A]">
           <h1 className="text-lg font-bold text-white tracking-tight">PAYGO Admin</h1>
-          <p className="text-xs text-slate-400 truncate mt-0.5">{profile.email}</p>
+          <p className="text-xs text-[#9AA7AD] truncate mt-0.5">{profile.email}</p>
         </div>
 
         <nav className="flex-1 p-3 space-y-1">
@@ -164,10 +164,10 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
               <button
                 key={item.id}
                 onClick={() => setTab(item.id)}
-                className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition cursor-pointer ${
                   active
-                    ? 'bg-sky-500/15 text-sky-400 border border-sky-500/20'
-                    : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
+                    ? 'bg-[#00B2FF]/15 text-[#00B2FF] border border-[#00B2FF]/25'
+                    : 'text-[#9AA7AD] hover:bg-[#232A2D] hover:text-white'
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -177,10 +177,10 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
           })}
         </nav>
 
-        <div className="p-3 border-t border-slate-800">
+        <div className="p-3 border-t border-[#38434A]">
           <button
             onClick={() => void supabase.auth.signOut()}
-            className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-rose-400 hover:bg-rose-500/10 transition"
+            className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
             Keluar
@@ -195,7 +195,7 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
           <button
             onClick={() => void fetchAll()}
             disabled={loading}
-            className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
+            className="flex items-center gap-2 rounded-xl border border-[#38434A] bg-[#232A2D] px-3 py-2 text-xs font-medium text-[#9AA7AD] hover:text-white hover:border-[#00B2FF] transition cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh Data
@@ -205,33 +205,33 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
         {tab === 'overview' && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-                <p className="text-xs text-slate-400">Total Pesanan</p>
+              <div className="rounded-2xl border border-[#38434A] bg-[#232A2D] p-5">
+                <p className="text-xs text-[#9AA7AD]">Total Pesanan</p>
                 <p className="mt-2 text-2xl font-bold text-white">{orders.length}</p>
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-                <p className="text-xs text-slate-400">Omzet Sukses</p>
+              <div className="rounded-2xl border border-[#38434A] bg-[#232A2D] p-5">
+                <p className="text-xs text-[#9AA7AD]">Omzet Sukses</p>
                 <p className="mt-2 text-2xl font-bold text-emerald-400">
                   {formatRupiah(successRevenue)}
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-                <p className="text-xs text-slate-400">Produk Aktif</p>
-                <p className="mt-2 text-2xl font-bold text-sky-400">
+              <div className="rounded-2xl border border-[#38434A] bg-[#232A2D] p-5">
+                <p className="text-xs text-[#9AA7AD]">Produk Aktif</p>
+                <p className="mt-2 text-2xl font-bold text-[#00B2FF]">
                   {products.filter((p) => p.status === 'ACTIVE').length}
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-                <p className="text-xs text-slate-400">Total Pelanggan</p>
+              <div className="rounded-2xl border border-[#38434A] bg-[#232A2D] p-5">
+                <p className="text-xs text-[#9AA7AD]">Total Pelanggan</p>
                 <p className="mt-2 text-2xl font-bold text-white">{customers.length}</p>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
+            <div className="rounded-2xl border border-[#38434A] bg-[#232A2D] p-5">
               <h3 className="mb-4 text-sm font-semibold text-white">Pesanan Terbaru</h3>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-800 text-slate-400">
+                  <thead className="border-b border-[#38434A] text-[#9AA7AD]">
                     <tr>
                       <th className="pb-2">Kode</th>
                       <th className="pb-2">Produk</th>
