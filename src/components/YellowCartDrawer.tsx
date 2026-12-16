@@ -75,6 +75,7 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
       const waUrl = `https://wa.me/${waTarget}?text=${waText}`;
       setCreatedOrder({ codes, waUrl });
       removeSelected();
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Checkout gagal');
     } finally {
@@ -229,7 +230,7 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <>
-                      <span>Buat Pesanan ({selectedItems.length})</span>
+                      <span>Beli Sekarang ({selectedItems.length})</span>
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}
