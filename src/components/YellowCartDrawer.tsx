@@ -110,27 +110,6 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
-              {createdOrder && (
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-200 space-y-3">
-                  <div className="flex items-center gap-2 font-semibold text-emerald-400">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Pesanan berhasil disimpan!
-                  </div>
-                  <p>
-                    Kode Order: <strong className="font-mono">{createdOrder.codes.join(', ')}</strong>
-                  </p>
-                  <a
-                    href={createdOrder.waUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-2.5 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-emerald-400"
-                  >
-                    Checkout Katalog
-                    <ArrowRight className="h-4 w-4" />
-                  </a>
-                </div>
-              )}
-
               {error && (
                 <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
                   {error}
@@ -139,7 +118,7 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
 
               {/* Cart Items */}
               <div className="space-y-2.5">
-                {items.length === 0 && !createdOrder ? (
+                {items.length === 0 ? (
                   <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-950/50 px-6 py-12 text-center">
                     <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/20 bg-amber-400/10 text-amber-400">
                       <ShoppingCart className="h-7 w-7" />
