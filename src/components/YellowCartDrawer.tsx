@@ -60,7 +60,7 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
         notes: [customerEmail ? `Email: ${customerEmail}` : '', notes].filter(Boolean).join(' | '),
       }));
       const codes = await submitCartOrdersToSupabase(itemsWithNotes, customerName, customerPhone);
-      const waTarget = normalizeWhatsappId(adminWhatsapp || '6281225203731');
+      const waTarget = normalizeWhatsappId(adminWhatsapp || '6282313126233');
       const detailLines = selectedItems
         .map(
           (item) =>

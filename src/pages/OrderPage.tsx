@@ -50,7 +50,7 @@ interface InquiryResult {
 export function OrderPage({
   slug,
   brandName,
-  adminWhatsapp = '6285700079299',
+  adminWhatsapp = '6282313126233',
   onOrderCreated,
 }: OrderPageProps) {
   const { navigate } = useRouter();

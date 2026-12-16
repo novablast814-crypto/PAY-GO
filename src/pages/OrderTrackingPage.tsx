@@ -53,7 +53,7 @@ export function OrderTrackingPage({
   orderCodeParam,
   tokenParam,
   initialWaUrl,
-  adminWhatsapp = '6285700079299',
+  adminWhatsapp = '6282313126233',
 }: {
   orderCodeParam?: string;
   tokenParam?: string;

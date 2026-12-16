@@ -1023,7 +1023,7 @@ export function createSeedData(): DatabaseState {
     {
       id: 'pay-dana',
       bankName: 'DANA / QRIS Admin',
-      accountNumber: '085700079299',
+      accountNumber: '082313126233',
       accountHolder: 'PAY-GO Official',
       sortOrder: 3,
       status: 'ACTIVE',
@@ -1416,7 +1416,7 @@ export function createSeedData(): DatabaseState {
     inquiryCache: [],
     settings: {
       brandName: 'PAY-GO',
-      adminWhatsapp: '6285700079299',
+      adminWhatsapp: '6282313126233',
       topbarNote: 'Layanan PPOB Pay-Go Cepat · Bayar Per Transaksi via WhatsApp Admin',
       footerCopyright: `© ${new Date().getFullYear()} PAY-GO. Seluruh hak cipta dilindungi.`,
       socialLinks: [
@@ -1424,7 +1424,7 @@ export function createSeedData(): DatabaseState {
           label: 'Instagram',
           url: 'https://www.instagram.com/paygo_digital?hvrq=MW4yMGdxcTY2ejZseA==',
         },
-        { label: 'WhatsApp', url: 'https://wa.me/6285700079299' },
+        { label: 'WhatsApp', url: 'https://wa.me/6282313126233' },
       ],
       orderExpireMinutes: 60,
       waOrderTemplate:
