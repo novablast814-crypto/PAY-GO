@@ -106,10 +106,6 @@ export async function submitCartOrdersToSupabase(
   const supabaseAnonKey = (import.meta as unknown as { env?: Record<string, string> }).env
     ?.VITE_SUPABASE_ANON_KEY;
 
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error('VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY belum diatur di Railway');
-  }
-
   const createdCodes: string[] = [];
   const payload = items.map((item, idx) => {
     const code = `PG-${Date.now().toString().slice(-6)}${idx + 1}`;
@@ -126,6 +122,11 @@ export async function submitCartOrdersToSupabase(
       notes: item.notes || null,
     };
   });
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    console.warn('VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY belum diatur, melanjutkan checkout via WhatsApp.');
+    return createdCodes;
+  }
 
   const res = await fetch(`${supabaseUrl}/rest/v1/orders`, {
     method: 'POST',
