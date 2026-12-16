@@ -179,19 +179,11 @@ export function ServiceIconTile({
         );
       case 'telkomsel':
         return (
-          <div className="w-full h-full bg-white flex items-center justify-center p-1.5">
-            <svg viewBox="0 0 48 56" className="w-full h-full" aria-hidden="true">
-              <defs>
-                <linearGradient id="tsel-grad" x1="8" y1="50" x2="38" y2="8" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#FF9800" />
-                  <stop offset="45%" stopColor="#FF0025" />
-                  <stop offset="100%" stopColor="#B8001F" />
-                </linearGradient>
-              </defs>
-              <path d="M22 3C26 11 40 16 40 29C40 40 28 48 21 53C19 46 8 39 8 27C8 17 19 11 22 3Z" fill="url(#tsel-grad)" />
-              <path d="M15 19H24C25.5 19 26.5 20 26.5 21.5V37H22.5V23H15V19ZM27.5 19H34V23H27.5V19Z" fill="#FFFFFF" />
-            </svg>
-          </div>
+          <img
+            src="/assets/telkomsel-logo.png"
+            alt="Telkomsel"
+            className="w-full h-full object-cover"
+          />
         );
       case 'indosat':
         return (
