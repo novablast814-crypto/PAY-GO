@@ -1,14 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  Check,
   Download,
   FolderTree,
   LayoutDashboard,
   LogOut,
   Package,
+  Pencil,
   Plus,
   RefreshCw,
   ShoppingBag,
+  Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import {
   formatRupiah,
@@ -49,6 +53,8 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
 
   // Form states
   const [newCatName, setNewCatName] = useState('');
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [editingCatName, setEditingCatName] = useState('');
   const [newProdName, setNewProdName] = useState('');
   const [newProdSku, setNewProdSku] = useState('');
   const [newProdPrice, setNewProdPrice] = useState('');
@@ -95,6 +101,42 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
     if (!error && data) {
       setCategories((prev) => [...prev, data as CategoryRow]);
       setNewCatName('');
+    }
+  };
+
+  const handleUpdateCategory = async (id: string) => {
+    if (!editingCatName.trim()) return;
+    const slug = editingCatName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const { error } = await supabase
+      .from('categories')
+      .update({ name: editingCatName.trim(), slug })
+      .eq('id', id);
+    if (!error) {
+      setCategories((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, name: editingCatName.trim(), slug } : c))
+      );
+      setEditingCatId(null);
+      setEditingCatName('');
+    }
+  };
+
+  const handleToggleCategoryStatus = async (cat: CategoryRow) => {
+    const nextStatus = cat.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    const { error } = await supabase
+      .from('categories')
+      .update({ status: nextStatus })
+      .eq('id', cat.id);
+    if (!error) {
+      setCategories((prev) =>
+        prev.map((c) => (c.id === cat.id ? { ...c, status: nextStatus } : c))
+      );
+    }
+  };
+
+  const handleDeleteCategory = async (id: string) => {
+    const { error } = await supabase.from('categories').delete().eq('id', id);
+    if (!error) {
+      setCategories((prev) => prev.filter((c) => c.id !== id));
     }
   };
 
@@ -590,18 +632,18 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
           <div className="space-y-4">
             <form
               onSubmit={handleAddCategory}
-              className="flex gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4"
+              className="flex gap-3 rounded-2xl border border-[#38434A] bg-[#232A2D] p-4"
             >
               <input
                 type="text"
                 placeholder="Nama Kategori Baru"
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
-                className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                className="flex-1 rounded-xl border border-[#38434A] bg-[#161A1C] px-3 py-2 text-xs text-white"
               />
               <button
                 type="submit"
-                className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+                className="flex items-center gap-1.5 rounded-xl bg-[#00B2FF] px-4 py-2 text-xs font-bold text-[#161A1C] hover:bg-[#26C0FF] cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Tambah Kategori
@@ -612,15 +654,73 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
               {categories.map((c) => (
                 <div
                   key={c.id}
-                  className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 flex items-center justify-between"
+                  className="rounded-2xl border border-[#38434A] bg-[#232A2D] p-4 flex items-center justify-between gap-3"
                 >
-                  <div>
-                    <p className="font-semibold text-sm text-white">{c.name}</p>
-                    <p className="text-xs text-slate-500">/{c.slug}</p>
-                  </div>
-                  <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
-                    {c.status}
-                  </span>
+                  {editingCatId === c.id ? (
+                    <div className="flex flex-1 items-center gap-2">
+                      <input
+                        type="text"
+                        value={editingCatName}
+                        onChange={(e) => setEditingCatName(e.target.value)}
+                        className="flex-1 rounded-lg border border-[#38434A] bg-[#161A1C] px-2.5 py-1.5 text-xs text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleUpdateCategory(c.id)}
+                        className="rounded-lg bg-emerald-500/20 p-1.5 text-emerald-400 hover:bg-emerald-500/30 cursor-pointer"
+                        title="Simpan"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCatId(null)}
+                        className="rounded-lg bg-[#161A1C] p-1.5 text-[#9AA7AD] hover:text-white cursor-pointer"
+                        title="Batal"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-white truncate">{c.name}</p>
+                        <p className="text-xs text-[#9AA7AD] truncate">/{c.slug}</p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleCategoryStatus(c)}
+                          className={`rounded-lg px-2 py-0.5 text-[11px] font-medium cursor-pointer ${
+                            c.status === 'ACTIVE'
+                              ? 'bg-emerald-500/15 text-emerald-400'
+                              : 'bg-[#161A1C] text-[#9AA7AD]'
+                          }`}
+                        >
+                          {c.status}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCatId(c.id);
+                            setEditingCatName(c.name);
+                          }}
+                          className="rounded-lg p-1.5 text-[#9AA7AD] hover:bg-[#161A1C] hover:text-[#00B2FF] cursor-pointer"
+                          title="Edit"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteCategory(c.id)}
+                          className="rounded-lg p-1.5 text-[#9AA7AD] hover:bg-rose-500/10 hover:text-rose-400 cursor-pointer"
+                          title="Hapus"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               ))}
             </div>
