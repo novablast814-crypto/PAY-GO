@@ -305,7 +305,16 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
               </div>
               <div className="rounded-2xl border border-[#38434A] bg-[#232A2D] p-5">
                 <p className="text-xs text-[#9AA7AD]">Total Pelanggan</p>
-                <p className="mt-2 text-2xl font-bold text-white">{customers.length}</p>
+                <p className="mt-2 text-2xl font-bold text-white">
+                  {Math.max(
+                    customers.length,
+                    new Set(
+                      orders
+                        .map((o) => o.customer_phone || o.target_number || o.customer_name)
+                        .filter((v) => v && v !== '-')
+                    ).size
+                  )}
+                </p>
               </div>
             </div>
 
