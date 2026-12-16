@@ -28,9 +28,7 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
     waUrl: string;
   } | null>(null);
 
-  const isPhoneValid = /^(08|628|\+628)\d{7,12}$/.test(customerPhone.replace(/\s+/g, ''));
-  const isFormValid =
-    customerName.trim().length >= 2 && isPhoneValid && selectedItems.length > 0;
+  const isFormValid = selectedItems.length > 0;
 
   // Quick add form if cart is empty or user wants to add manually
   const [quickProduct, setQuickProduct] = useState('');
@@ -243,43 +241,6 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
                     </span>
                   </div>
                 </div>
-                <input
-                  type="text"
-                  required
-                  placeholder="Nama Lengkap *"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
-                />
-                <div>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="Nomor WhatsApp (08xxx / 628xxx) *"
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
-                  />
-                  {customerPhone && !isPhoneValid && (
-                    <p className="mt-1 text-[11px] text-rose-400">
-                      Format nomor WhatsApp tidak valid (contoh: 081234567890)
-                    </p>
-                  )}
-                </div>
-                <input
-                  type="email"
-                  placeholder="Email (opsional)"
-                  value={customerEmail}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
-                />
-                <input
-                  type="text"
-                  placeholder="Catatan tambahan (opsional)"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
-                />
                 <button
                   type="submit"
                   disabled={loading || !isFormValid}
