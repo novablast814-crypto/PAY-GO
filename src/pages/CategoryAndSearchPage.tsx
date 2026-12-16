@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronRight, Search } from 'lucide-react';
+import { ArrowRight, ChevronRight, Search, ShoppingCart } from 'lucide-react';
 import type { CategoryItem, ServiceItem } from '../types/ppob.ts';
 import { formatRupiah } from '../types/ppob.ts';
 import { useRouter } from '../lib/router.tsx';
+import { useCart } from '../lib/cart.tsx';
 import {
   CategoryIconCircle,
   ServiceIconTile,
@@ -22,6 +23,7 @@ export function CategoryAndSearchPage({
   services: ServiceItem[];
 }) {
   const { navigate } = useRouter();
+  const { addItem } = useCart();
   const [sortBy, setSortBy] = useState<'popular' | 'az' | 'newest'>('popular');
 
   const activeCategory = categories.find((c) => c.slug === slug);
@@ -199,30 +201,60 @@ export function CategoryAndSearchPage({
               {/* Vertical 5-col Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                 {gridItems.map((srv) => (
-                  <button
+                  <div
                     key={srv.id}
-                    type="button"
                     onClick={() => navigate(`/order/${srv.slug}`)}
-                    className="group text-left bg-[#232A2D] hover:bg-[#2A3235] border border-[#38434A] hover:border-[#00B2FF] rounded-2xl p-3.5 transition-all cursor-pointer"
+                    className="group flex flex-col justify-between text-left bg-[#232A2D] hover:bg-[#2A3235] border border-[#38434A] hover:border-[#00B2FF] rounded-2xl p-3.5 transition-all cursor-pointer"
                   >
-                    <div className="flex justify-center py-2">
-                      <ServiceIconTile
-                        iconKey={srv.iconKey}
-                        imageUrl={srv.imageUrl}
-                        accentColor={srv.accentColor}
-                        name={srv.name}
-                        size="lg"
-                      />
+                    <div>
+                      <div className="flex justify-center py-2">
+                        <ServiceIconTile
+                          iconKey={srv.iconKey}
+                          imageUrl={srv.imageUrl}
+                          accentColor={srv.accentColor}
+                          name={srv.name}
+                          size="lg"
+                        />
+                      </div>
+                      <div className="mt-2.5 font-display font-bold text-sm text-white group-hover:text-[#00B2FF] transition-colors line-clamp-2 text-center">
+                        {srv.name}
+                      </div>
+                      <div className="mt-1 text-xs text-[#9AA7AD] text-center tabular-nums">
+                        {srv.startingPrice && srv.startingPrice > 0
+                          ? `Mulai ${formatRupiah(srv.startingPrice)}`
+                          : 'Tagihan'}
+                      </div>
                     </div>
-                    <div className="mt-2.5 font-display font-bold text-sm text-white group-hover:text-[#00B2FF] transition-colors line-clamp-2 text-center">
-                      {srv.name}
+
+                    <div className="grid grid-cols-2 gap-2 mt-3.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addItem({
+                            productName: srv.name,
+                            targetNumber: '',
+                            amount: srv.startingPrice || 0,
+                          });
+                        }}
+                        className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg border border-[#38434A] hover:border-[#4F5D66] bg-[#161A1C]/70 hover:bg-[#161A1C] text-[11px] font-semibold text-white transition-colors cursor-pointer"
+                      >
+                        <ShoppingCart className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">Keranjang</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/order/${srv.slug}`);
+                        }}
+                        className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-[#F47B53] hover:bg-[#ff8d68] text-[11px] font-bold text-[#161A1C] transition-colors cursor-pointer"
+                      >
+                        <span>Detail</span>
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                      </button>
                     </div>
-                    <div className="mt-1 text-xs text-[#9AA7AD] text-center tabular-nums">
-                      {srv.startingPrice && srv.startingPrice > 0
-                        ? `Mulai ${formatRupiah(srv.startingPrice)}`
-                        : 'Tagihan'}
-                    </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             </>

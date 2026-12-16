@@ -304,9 +304,9 @@ export function PublicLayout({
             <button
               type="button"
               onClick={() => navigate('/cek-pesanan')}
-              className="h-10 px-3.5 md:px-4 rounded-lg border border-[#38434A] hover:border-[#00B2FF] text-sm font-semibold text-white hover:text-[#00B2FF] transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-9 sm:h-10 px-2.5 sm:px-3.5 md:px-4 rounded-lg border border-[#38434A] hover:border-[#00B2FF] text-xs sm:text-sm font-semibold text-white hover:text-[#00B2FF] transition-colors flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ReceiptText className="w-4 h-4 text-[#00B2FF]" />
+              <ReceiptText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#00B2FF] shrink-0" />
               <span>Cek Pesanan</span>
             </button>
           </div>
@@ -522,19 +522,6 @@ export function PublicLayout({
           </div>
         </div>
       </footer>
-
-      {/* Floating Bottom-Right Cyan Chat Admin Button */}
-      {!hideFloatingChat && (
-        <a
-          href={adminWaHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="fixed bottom-4 right-4 z-40 h-11 px-4 rounded-xl bg-[#00B2FF] hover:bg-[#26C0FF] text-[#161A1C] font-display font-bold text-sm shadow-lg shadow-[#00B2FF]/20 flex items-center gap-2 transition-transform hover:-translate-y-0.5 no-print"
-        >
-          <Headphones className="w-4 h-4" />
-          <span>Chat Admin</span>
-        </a>
-      )}
     </div>
   );
 }

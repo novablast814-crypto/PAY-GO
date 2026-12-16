@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowRight,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   MessageCircle,
+  ShoppingCart,
   Smartphone,
   ShieldCheck,
   Zap,
@@ -16,6 +18,7 @@ import type {
 } from '../types/ppob.ts';
 import { formatRupiah } from '../types/ppob.ts';
 import { useRouter } from '../lib/router.tsx';
+import { useCart } from '../lib/cart.tsx';
 import { ServiceIconTile } from '../components/BrandIcons.tsx';
 
 interface HomePageProps {
@@ -51,6 +54,7 @@ export function HomePage({
   articles,
 }: HomePageProps) {
   const { navigate } = useRouter();
+  const { addItem } = useCart();
   const [slideIdx, setSlideIdx] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [selectedArticle, setSelectedArticle] = useState<ArticleItem | null>(null);
@@ -355,30 +359,60 @@ export function HomePage({
 
               <div className="grid grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-3">
                 {items.map((srv) => (
-                  <button
+                  <div
                     key={srv.id}
-                    type="button"
                     onClick={() => navigate(`/order/${srv.slug}`)}
-                    className="group flex items-center gap-2 sm:gap-3 p-2 sm:p-2.5 rounded-xl bg-[#1E2427]/70 hover:bg-[#2A3235] border border-transparent hover:border-[#38434A] transition-colors text-left cursor-pointer min-w-0"
+                    className="group flex flex-col justify-between gap-3 p-2.5 sm:p-3 rounded-xl bg-[#1E2427]/70 hover:bg-[#2A3235] border border-[#38434A]/60 hover:border-[#38434A] transition-colors text-left cursor-pointer min-w-0"
                   >
-                    <ServiceIconTile
-                      iconKey={srv.iconKey}
-                      imageUrl={srv.imageUrl}
-                      accentColor={srv.accentColor}
-                      name={srv.name}
-                      size="sm"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs sm:text-sm font-semibold text-white group-hover:text-[#00B2FF] transition-colors truncate">
-                        {srv.name}
-                      </div>
-                      <div className="text-[11px] sm:text-xs font-semibold text-[#00B2FF] mt-0.5 tabular-nums truncate">
-                        {srv.startingPrice && srv.startingPrice > 0
-                          ? `Mulai ${formatRupiah(srv.startingPrice)}`
-                          : 'Cek Tagihan'}
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                      <ServiceIconTile
+                        iconKey={srv.iconKey}
+                        imageUrl={srv.imageUrl}
+                        accentColor={srv.accentColor}
+                        name={srv.name}
+                        size="sm"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs sm:text-sm font-semibold text-white group-hover:text-[#00B2FF] transition-colors truncate">
+                          {srv.name}
+                        </div>
+                        <div className="text-[11px] sm:text-xs font-semibold text-[#00B2FF] mt-0.5 tabular-nums truncate">
+                          {srv.startingPrice && srv.startingPrice > 0
+                            ? `Mulai ${formatRupiah(srv.startingPrice)}`
+                            : 'Cek Tagihan'}
+                        </div>
                       </div>
                     </div>
-                  </button>
+
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addItem({
+                            productName: srv.name,
+                            targetNumber: '',
+                            amount: srv.startingPrice || 0,
+                          });
+                        }}
+                        className="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border border-[#38434A] hover:border-[#4F5D66] bg-[#161A1C]/70 hover:bg-[#161A1C] text-[11px] sm:text-xs font-semibold text-white transition-colors cursor-pointer"
+                      >
+                        <ShoppingCart className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">Keranjang</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/order/${srv.slug}`);
+                        }}
+                        className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-[#F47B53] hover:bg-[#ff8d68] text-[11px] sm:text-xs font-bold text-[#161A1C] transition-colors cursor-pointer"
+                      >
+                        <span>Detail</span>
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                      </button>
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
@@ -471,18 +505,22 @@ export function HomePage({
               return (
                 <div
                   key={item.step}
-                  className={`p-5 border-[#38434A]/80 ${borderClasses}`}
+                  className={`flex items-start gap-3 p-3 sm:p-3.5 border-[#38434A]/80 ${borderClasses}`}
                 >
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="w-9 h-9 rounded-lg bg-[#00B2FF]/15 text-[#00B2FF] flex items-center justify-center">
-                      <Icon className="w-4 h-4" />
-                    </span>
-                    <span className="font-mono text-xs font-semibold text-[#9AA7AD] tabular-nums">
-                      {item.step}
-                    </span>
+                  <span className="w-7 h-7 rounded-md bg-[#00B2FF]/15 text-[#00B2FF] flex items-center justify-center shrink-0 mt-0.5">
+                    <Icon className="w-3.5 h-3.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-[11px] font-semibold text-[#00B2FF] tabular-nums">
+                        {item.step}
+                      </span>
+                      <h3 className="font-display font-bold text-xs sm:text-sm text-white truncate">
+                        {item.title}
+                      </h3>
+                    </div>
+                    <p className="text-[11px] text-[#9AA7AD] mt-0.5 leading-snug">{item.desc}</p>
                   </div>
-                  <h3 className="font-display font-bold text-sm text-white">{item.title}</h3>
-                  <p className="text-xs text-[#9AA7AD] mt-1.5 leading-relaxed">{item.desc}</p>
                 </div>
               );
             })}

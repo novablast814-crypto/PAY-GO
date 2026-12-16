@@ -1032,7 +1032,7 @@ export function OrderPage({
               onClick={() => {
                 if (!selectedProduct) return;
                 const targetVal =
-                  Object.values(targetValues).find((v) => String(v).trim() !== '') || '-';
+                  Object.values(targetData).find((v) => String(v).trim() !== '') || '-';
                 addItem({
                   productName: `${service?.name ? `${service.name} - ` : ''}${selectedProduct.name}`,
                   targetNumber: String(targetVal),
@@ -1154,7 +1154,7 @@ export function OrderPage({
             onClick={() => {
               if (!selectedProduct) return;
               const targetVal =
-                Object.values(targetValues).find((v) => String(v).trim() !== '') || '-';
+                Object.values(targetData).find((v) => String(v).trim() !== '') || '-';
               addItem({
                 productName: `${service?.name ? `${service.name} - ` : ''}${selectedProduct.name}`,
                 targetNumber: String(targetVal),

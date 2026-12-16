@@ -139,53 +139,26 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
                 </div>
               )}
 
-              {/* Quick Add Item */}
-              <form
-                onSubmit={handleQuickAdd}
-                className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 space-y-2.5"
-              >
-                <p className="text-xs font-semibold text-amber-400">Tambah Pesanan ke Keranjang</p>
-                <input
-                  type="text"
-                  required
-                  placeholder="Nama Produk (mis. ML 86 Diamonds)"
-                  value={quickProduct}
-                  onChange={(e) => setQuickProduct(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
-                />
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    required
-                    placeholder="No. Tujuan / ID"
-                    value={quickTarget}
-                    onChange={(e) => setQuickTarget(e.target.value)}
-                    className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
-                  />
-                  <input
-                    type="number"
-                    required
-                    placeholder="Harga (Rp)"
-                    value={quickAmount}
-                    onChange={(e) => setQuickAmount(e.target.value)}
-                    className="w-28 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-400/15 border border-amber-400/30 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-400/25"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Masukkan Keranjang
-                </button>
-              </form>
-
               {/* Cart Items */}
               <div className="space-y-2.5">
                 {items.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-slate-500">
-                    Keranjang masih kosong.
-                  </p>
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-950/50 px-6 py-12 text-center">
+                    <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/20 bg-amber-400/10 text-amber-400">
+                      <ShoppingCart className="h-7 w-7" />
+                    </div>
+                    <h3 className="text-sm font-bold text-white">Belum ada pesanan</h3>
+                    <p className="mt-1 max-w-[230px] text-xs leading-relaxed text-slate-400">
+                      Pilih produk atau layanan terlebih dahulu lalu masukkan ke keranjang.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setIsOpen(false)}
+                      className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-300 cursor-pointer"
+                    >
+                      Jelajahi Produk
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 ) : (
                   items.map((item) => (
                     <div
