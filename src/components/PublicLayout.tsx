@@ -300,15 +300,6 @@ export function PublicLayout({
               )}
             </button>
 
-            {/* Primary right-side outline button: Cek Pesanan */}
-            <button
-              type="button"
-              onClick={() => navigate('/cek-pesanan')}
-              className="h-9 sm:h-10 px-2.5 sm:px-3.5 md:px-4 rounded-lg border border-[#38434A] hover:border-[#00B2FF] text-xs sm:text-sm font-semibold text-white hover:text-[#00B2FF] transition-colors flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <ReceiptText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#00B2FF] shrink-0" />
-              <span>Cek Pesanan</span>
-            </button>
           </div>
         </div>
 
