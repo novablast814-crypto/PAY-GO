@@ -540,7 +540,7 @@ export function OrderPage({
             ) : (
               <ServiceIconTile
                 iconKey={service.iconKey}
-                imageUrl={service.imageUrl}
+                imageUrl={service.iconKey === 'telkomsel' ? undefined : service.imageUrl}
                 accentColor={service.accentColor}
                 name={service.name}
                 size="lg"
