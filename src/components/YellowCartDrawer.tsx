@@ -125,7 +125,7 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
                     rel="noopener noreferrer"
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-2.5 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-emerald-400"
                   >
-                    Hubungi Admin via WhatsApp
+                    Checkout Katalog
                     <ArrowRight className="h-4 w-4" />
                   </a>
                 </div>
@@ -139,7 +139,7 @@ export function YellowCartDrawer({ adminWhatsapp }: { adminWhatsapp?: string }) 
 
               {/* Cart Items */}
               <div className="space-y-2.5">
-                {items.length === 0 ? (
+                {items.length === 0 && !createdOrder ? (
                   <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-950/50 px-6 py-12 text-center">
                     <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/20 bg-amber-400/10 text-amber-400">
                       <ShoppingCart className="h-7 w-7" />
