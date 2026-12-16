@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  Download,
   FolderTree,
   LayoutDashboard,
   LogOut,
@@ -42,6 +43,8 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
 
   // Form states
   const [newCatName, setNewCatName] = useState('');
@@ -136,8 +139,44 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
     .filter((o) => o.status === 'SUKSES')
     .reduce((sum, o) => sum + o.amount, 0);
 
-  const filteredOrders =
-    statusFilter === 'ALL' ? orders : orders.filter((o) => o.status === statusFilter);
+  const filteredOrders = orders.filter((o) => {
+    if (statusFilter !== 'ALL' && o.status !== statusFilter) return false;
+    if (startDate) {
+      const orderDate = new Date(o.created_at).toISOString().slice(0, 10);
+      if (orderDate < startDate) return false;
+    }
+    if (endDate) {
+      const orderDate = new Date(o.created_at).toISOString().slice(0, 10);
+      if (orderDate > endDate) return false;
+    }
+    return true;
+  });
+
+  const handleExportExcel = () => {
+    const headers = ['Kode Order', 'Tanggal & Waktu', 'Pelanggan', 'No. WhatsApp', 'Produk', 'Tujuan', 'Nominal', 'Status'];
+    const rows = filteredOrders.map((o) => [
+      o.order_code,
+      new Date(o.created_at).toLocaleString('id-ID'),
+      o.customer_name || 'Guest',
+      o.customer_phone || '-',
+      o.product_name,
+      o.target_number || '-',
+      String(o.amount),
+      o.status,
+    ]);
+    const csvContent =
+      '\uFEFF' +
+      [headers, ...rows]
+        .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `laporan-pesanan-paygo-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   const navItems: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -270,15 +309,102 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
 
         {tab === 'orders' && (
           <div className="space-y-4">
+            {/* Date Range Filter & Export Excel */}
+            <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-[#38434A] bg-[#232A2D] p-4">
+              <div className="flex flex-wrap items-end gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-[#9AA7AD] mb-1">
+                    Dari Tanggal
+                  </label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="rounded-lg border border-[#38434A] bg-[#161A1C] px-3 py-1.5 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#9AA7AD] mb-1">
+                    Sampai Tanggal
+                  </label>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="rounded-lg border border-[#38434A] bg-[#161A1C] px-3 py-1.5 text-xs text-white"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const today = new Date().toISOString().slice(0, 10);
+                      setStartDate(today);
+                      setEndDate(today);
+                    }}
+                    className="rounded-lg border border-[#38434A] bg-[#161A1C] px-2.5 py-1.5 text-xs text-[#9AA7AD] hover:text-white hover:border-[#00B2FF] cursor-pointer"
+                  >
+                    Hari Ini
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = new Date();
+                      const first = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+                      const today = now.toISOString().slice(0, 10);
+                      setStartDate(first);
+                      setEndDate(today);
+                    }}
+                    className="rounded-lg border border-[#38434A] bg-[#161A1C] px-2.5 py-1.5 text-xs text-[#9AA7AD] hover:text-white hover:border-[#00B2FF] cursor-pointer"
+                  >
+                    Bulan Ini
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = new Date();
+                      setStartDate(`${now.getFullYear()}-01-01`);
+                      setEndDate(now.toISOString().slice(0, 10));
+                    }}
+                    className="rounded-lg border border-[#38434A] bg-[#161A1C] px-2.5 py-1.5 text-xs text-[#9AA7AD] hover:text-white hover:border-[#00B2FF] cursor-pointer"
+                  >
+                    Tahun Ini
+                  </button>
+                  {(startDate || endDate) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStartDate('');
+                        setEndDate('');
+                      }}
+                      className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-400 hover:bg-rose-500/20 cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                disabled={filteredOrders.length === 0}
+                className="flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 px-4 py-2 text-xs font-bold text-slate-950 transition cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export Excel ({filteredOrders.length})
+              </button>
+            </div>
+
             <div className="flex flex-wrap gap-2">
               {['ALL', ...ORDER_STATUSES].map((st) => (
                 <button
                   key={st}
                   onClick={() => setStatusFilter(st)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
                     statusFilter === st
-                      ? 'bg-sky-500 text-slate-950'
-                      : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
+                      ? 'bg-[#00B2FF] text-[#161A1C] font-bold'
+                      : 'bg-[#232A2D] text-[#9AA7AD] border border-[#38434A] hover:text-white'
                   }`}
                 >
                   {st}
@@ -286,11 +412,12 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
               ))}
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 overflow-x-auto">
+            <div className="rounded-2xl border border-[#38434A] bg-[#232A2D] p-4 overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 text-slate-400">
+                <thead className="border-b border-[#38434A] text-[#9AA7AD]">
                   <tr>
                     <th className="pb-2">Kode</th>
+                    <th className="pb-2">Waktu</th>
                     <th className="pb-2">Pelanggan</th>
                     <th className="pb-2">Produk</th>
                     <th className="pb-2">Tujuan</th>
@@ -298,10 +425,19 @@ export function DashboardApp({ profile }: { profile: AdminProfile }) {
                     <th className="pb-2">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-[#38434A]/60">
                   {filteredOrders.map((o) => (
                     <tr key={o.id}>
-                      <td className="py-2.5 font-mono text-sky-400">{o.order_code}</td>
+                      <td className="py-2.5 font-mono text-[#00B2FF]">{o.order_code}</td>
+                      <td className="py-2.5 text-[#9AA7AD] whitespace-nowrap">
+                        {new Date(o.created_at).toLocaleString('id-ID', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </td>
                       <td className="py-2.5">{o.customer_name}</td>
                       <td className="py-2.5">{o.product_name}</td>
                       <td className="py-2.5">{o.target_number}</td>
