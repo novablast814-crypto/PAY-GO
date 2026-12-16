@@ -1150,7 +1150,6 @@ export function OrderPage({
           <button
             type="button"
             disabled={!selectedProduct}
-            aria-label="Tambahkan ke Keranjang"
             onClick={() => {
               if (!selectedProduct) return;
               const targetVal =
@@ -1161,20 +1160,12 @@ export function OrderPage({
                 amount: selectedProduct.sellingPrice + (selectedProduct.adminFee || 0),
               });
             }}
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#38434A] bg-[#1B2023] text-amber-400 hover:border-amber-400 disabled:opacity-40 cursor-pointer"
+            className="flex-1 h-12 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:bg-[#38434A] disabled:text-[#9AA7AD] text-slate-950 font-display font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
           >
-            <ShoppingCart className="h-5 w-5" />
-          </button>
-
-          <button
-            type="button"
-            disabled={submitting || !isReadyToOrder}
-            onClick={handleSubmitOrder}
-            className="flex-1 h-12 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:bg-[#38434A] disabled:text-[#9AA7AD] text-slate-950 font-display font-extrabold text-xs flex flex-col items-center justify-center leading-tight cursor-pointer"
-          >
-            <span>{submitting ? 'Memproses...' : 'Beli Sekarang'}</span>
-            <span className="text-[11px] font-bold tabular-nums">
-              {totalAmount > 0 ? formatRupiah(totalAmount) : 'Rp 0'}
+            <ShoppingCart className="h-4 w-4 shrink-0" />
+            <span>
+              Masukkan ke Keranjang
+              {totalAmount > 0 ? ` · ${formatRupiah(totalAmount)}` : ''}
             </span>
           </button>
         </div>
